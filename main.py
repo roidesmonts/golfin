@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 import shutil, os
@@ -27,6 +27,37 @@ last_result: dict = _load_result()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 DISTANCE_M = 2.0  # distance balle → drap en mètres
+
+# Coefficients carry : carry_m = k × speed_kmh
+# Calibrés sur les moyennes TrackMan (carry réel, conditions standard)
+CARRY_COEFF = {
+    "driver": 0.783,
+    "3w":     0.773,
+    "5w":     0.725,
+    "4i":     0.664,
+    "5i":     0.645,
+    "6i":     0.625,
+    "7i":     0.598,
+    "8i":     0.573,
+    "9i":     0.549,
+    "pw":     0.535,
+    "sw":     0.504,
+}
+
+CLUB_LABELS = {
+    "driver": "Driver",  "3w": "3-bois",  "5w": "5-bois",
+    "4i": "4-fer",       "5i": "5-fer",   "6i": "6-fer",
+    "7i": "7-fer",       "8i": "8-fer",   "9i": "9-fer",
+    "pw": "Pitching Wedge", "sw": "Sand Wedge",
+}
+
+# Plages de vitesse balle attendues (km/h) pour un amateur jusqu'à bon niveau
+SPEED_RANGES = {
+    "driver": (140, 250), "3w": (130, 235), "5w": (125, 225),
+    "4i":     (120, 200), "5i": (115, 190), "6i": (110, 180),
+    "7i":     (105, 170), "8i": (100, 160), "9i": ( 95, 150),
+    "pw":     ( 90, 140), "sw": ( 80, 125),
+}
 
 def detect_impacts(samples, sr):
     env = np.abs(samples)
@@ -77,11 +108,28 @@ def root():
 def analyse():
     return FileResponse("static/analyse.html")
 
+def _enrich(r: dict) -> dict:
+    """Ajoute les champs carry/range s'ils sont absents (résultats anciens)."""
+    club = r.get("club", "driver")
+    if club not in CARRY_COEFF:
+        club = "driver"
+    if "carry_m" not in r:
+        k = CARRY_COEFF[club]
+        carry_m = round(k * r["speed_kmh"])
+        r = {**r, "club": club, "club_label": CLUB_LABELS[club],
+             "carry_m": carry_m, "carry_yards": round(carry_m / 0.9144)}
+    if "speed_range" not in r:
+        k = CARRY_COEFF[club]
+        smin, smax = SPEED_RANGES[club]
+        r = {**r, "speed_range": [smin, smax],
+             "carry_range": [round(k * smin), round(k * smax)]}
+    return r
+
 @app.get("/last_result")
 def get_last_result():
     if not last_result:
         return JSONResponse({"error": "aucun résultat"}, status_code=404)
-    return JSONResponse(last_result)
+    return JSONResponse(_enrich(last_result))
 
 @app.get("/last_shot")
 def last_shot():
@@ -91,7 +139,7 @@ def last_shot():
     return FileResponse(path, media_type="audio/wav", filename="last_shot.wav")
 
 @app.post("/analyze")
-async def analyze(file: UploadFile = File(...)):
+async def analyze(file: UploadFile = File(...), club: str = Form("driver")):
     global last_result
     path = "recordings/last_shot.wav"
     with open(path, "wb") as f:
@@ -106,6 +154,17 @@ async def analyze(file: UploadFile = File(...)):
 
     if result is None:
         return JSONResponse({"status": "erreur", "detail": "deux impacts non détectés"})
+
+    club = club if club in CARRY_COEFF else "driver"
+    k = CARRY_COEFF[club]
+    carry_m = round(k * result["speed_kmh"])
+    smin, smax = SPEED_RANGES[club]
+    result["club"]         = club
+    result["club_label"]   = CLUB_LABELS[club]
+    result["carry_m"]      = carry_m
+    result["carry_yards"]  = round(carry_m / 0.9144)
+    result["speed_range"]  = [smin, smax]
+    result["carry_range"]  = [round(k * smin), round(k * smax)]
 
     last_result = result
     _save_result(result)

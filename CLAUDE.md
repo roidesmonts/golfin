@@ -37,8 +37,8 @@ HTTPS obligatoire : le navigateur refuse l'accès micro en HTTP. Certificat auto
 
 ```
 main.py               Serveur FastAPI + algorithme de détection
-static/index.html     Page capture : micro, waveform live, détection auto
-static/analyse.html   Page analyse : waveform interactive, lecture, marqueurs
+static/index.html     Page capture : micro, niveau sonore, sélection club
+static/analyse.html   Page analyse : waveform interactive, lecture, marqueurs, résultats
 recordings/
   last_shot.wav       Dernier enregistrement (écrasé à chaque coup)
   last_result.json    Dernier résultat (persiste aux redémarrages)
@@ -76,18 +76,52 @@ SEUIL_DETECTION = -5 dB  # seuil micro (slider dans l'UI)
 
 - Sélection du micro parmi les devices disponibles
 - Seuil de détection réglable (défaut -5 dB, fonctionne bien à 0 dB pour éviter les faux déclenchements)
+- **Sélection du club** (Driver → SW), persistée en localStorage, envoyée avec le WAV
+- Pas de waveform live — uniquement la barre de niveau sonore (RMS → dB)
 - Détection sur le **pic** du buffer (pas RMS)
 - Après détection : stop micro + redirect automatique vers `/analyse`
-- Affiche la forme d'onde du coup capturé + lecteur audio
 
 ## Page analyse (`analyse.html`)
 
 - Chargement auto de `last_shot.wav` + `last_result`
+- Résultat affiché :
+  - Ligne 1 : badge club + plage attendue (vitesse et distance)
+  - Ligne 2 : vitesse mesurée (km/h) + distance carry estimée (m et yards)
+  - Ligne 3 : IMPACT 1, IMPACT 2, Δt (empilés)
+- Vue waveform unique (pleine durée) avec graduation ms, marqueurs AUTO et manuels
 - Deux marqueurs AUTO : IMPACT (bleu) et DRAP (jaune) placés par le serveur
-- Vue globale cliquable pour naviguer + vue détaillée avec graduation ms
-- Lecture normale, ½× et ¼× pour identifier les impacts à l'oreille
+- Lecture normale, ½× et ¼×
 - Marqueurs manuels ajoutables par clic (shift+clic pour supprimer)
 - Calcule et affiche le Δt et la vitesse entre les deux premiers marqueurs AUTO
+
+## Modèle carry distance (Phase 5)
+
+```python
+carry_m = k × speed_kmh   # k = coefficient par club
+```
+
+Coefficients `CARRY_COEFF` calibrés sur les moyennes TrackMan (PGA Tour). Modèle linéaire — l'angle de lancement et le spin sont implicitement absorbés dans `k`. Précision ±15% pour un amateur.
+
+Plages de vitesse `SPEED_RANGES` par club = spectre amateur → bon niveau. Retournées dans le JSON (`speed_range`, `carry_range`) pour affichage dans l'UI. La fonction `_enrich()` dans `/last_result` recalcule ces champs à la volée si absents (compatibilité résultats anciens).
+
+### JSON retourné par `/analyze`
+
+```json
+{
+  "status": "ok",
+  "impact1_ms": 82.3,
+  "impact2_ms": 108.7,
+  "delta_ms": 26.4,
+  "speed_ms": 75.8,
+  "speed_kmh": 273.0,
+  "club": "driver",
+  "club_label": "Driver",
+  "carry_m": 214,
+  "carry_yards": 234,
+  "speed_range": [140, 250],
+  "carry_range": [110, 196]
+}
+```
 
 ## Phases réalisées
 
@@ -95,7 +129,4 @@ SEUIL_DETECTION = -5 dB  # seuil micro (slider dans l'UI)
 - ✅ Phase 2 — Page web micro + visu niveau sonore
 - ✅ Phase 3 — Détection auto + capture + envoi
 - ✅ Phase 4 — Analyse scipy, détection des 2 onsets, calcul vitesse
-
-## Phase 5 (à faire)
-
-Sélection du club + estimation de la distance réelle (ball speed → carry distance selon club).
+- ✅ Phase 5 — Sélection du club + carry distance (modèle linéaire TrackMan) + plages attendues

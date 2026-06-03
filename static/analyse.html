@@ -49,8 +49,22 @@
       border-radius: 8px;
       padding: 1rem 1.5rem;
       display: flex;
-      align-items: center;
-      gap: 2rem;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .club-badge {
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      color: #5a8a5a;
+      border: 1px solid #3a5a3a;
+      border-radius: 2rem;
+      padding: 0.15rem 0.6rem;
+      white-space: nowrap;
+    }
+    .club-range {
+      font-size: 0.72rem;
+      color: #3a5a3a;
+      letter-spacing: 0.08em;
     }
     .result-speed {
       font-size: 3rem;
@@ -59,7 +73,11 @@
       letter-spacing: 0.05em;
       line-height: 1;
     }
-    .result-unit { font-size: 1rem; color: #5a8a5a; margin-left: 0.25rem; }
+    .result-unit  { font-size: 1rem; color: #5a8a5a; margin-left: 0.25rem; }
+    .result-carry { display: flex; flex-direction: column; }
+    .carry-value  { font-size: 3rem; font-weight: 200; color: #e0c87e; letter-spacing: 0.05em; line-height: 1; }
+    .carry-unit   { font-size: 1rem; color: #8a7a5a; margin-left: 0.25rem; }
+    .carry-yards  { font-size: 0.78rem; color: #7a6a4a; letter-spacing: 0.1em; margin-top: 0.3rem; }
     .result-details {
       display: flex;
       flex-direction: column;
@@ -80,8 +98,7 @@
       display: block; width: 100%;
       background: #0a120a; border: 1px solid #2a3a2a; border-radius: 6px;
     }
-    #overview { height: 70px; cursor: pointer; }
-    #detail   { height: 200px; cursor: crosshair; }
+    #detail { height: 200px; cursor: crosshair; }
 
 
     .controls {
@@ -153,7 +170,17 @@
   </div>
 
   <div class="result-box" id="result-box" style="display:none">
-    <div class="result-speed" id="res-speed">—<span class="result-unit">km/h</span></div>
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      <div class="club-badge" id="res-club"></div>
+      <div class="club-range" id="res-range"></div>
+    </div>
+    <div style="display:flex;align-items:flex-end;gap:2rem">
+      <div class="result-speed" id="res-speed">—<span class="result-unit">km/h</span></div>
+      <div class="result-carry" id="res-carry" style="display:none">
+        <div class="carry-value" id="res-carry-val">—<span class="carry-unit">m</span></div>
+        <div class="carry-yards" id="res-yards">— yds</div>
+      </div>
+    </div>
     <div class="result-details">
       <div>IMPACT 1 &nbsp;<span id="res-t1">—</span></div>
       <div>IMPACT 2 &nbsp;<span id="res-t2">—</span></div>
@@ -162,12 +189,7 @@
   </div>
 
   <div class="canvas-wrap">
-    <div class="label"><span>VUE GLOBALE — clic pour naviguer</span><span id="total-dur"></span></div>
-    <canvas id="overview" width="900" height="70"></canvas>
-  </div>
-
-  <div class="canvas-wrap">
-    <div class="label"><span>VUE DÉTAILLÉE — clic : marqueur manuel · shift+clic : supprimer</span><span id="detail-range"></span></div>
+    <div class="label"><span>clic : marqueur manuel · shift+clic : supprimer</span><span id="detail-range"></span></div>
     <canvas id="detail" width="900" height="200"></canvas>
   </div>
 
@@ -198,7 +220,6 @@
     let isPlaying = false, playOffset = 0, playStart = 0;
     let animFrame = null;
     let markers = [];        // {t, color, label, auto}
-    let zoomCenter = 0.5, zoomFraction = 1.0;
     let playbackRate = 1.0;
 
     const AUTO_COLORS = { impact: '#7ec8e0', drap: '#e0c87e' };
@@ -206,9 +227,7 @@
     let manualCount = 0;
 
     // ── DOM ───────────────────────────────────────────────────────────────────
-    const ovCanvas  = document.getElementById('overview');
     const dtCanvas  = document.getElementById('detail');
-    const ovCtx     = ovCanvas.getContext('2d');
     const dtCtx     = dtCanvas.getContext('2d');
     const playBtn   = document.getElementById('play-btn');
     const timeDisp  = document.getElementById('time-display');
@@ -227,8 +246,6 @@
         const buf = await audioResp.arrayBuffer();
         audioCtx    = new AudioContext();
         audioBuffer = await audioCtx.decodeAudioData(buf);
-        document.getElementById('total-dur').textContent =
-          audioBuffer.duration.toFixed(3) + ' s  ·  ' + audioBuffer.sampleRate + ' Hz';
 
         if (resultResp.ok) {
           const result = await resultResp.json();
@@ -239,7 +256,6 @@
           renderMarkers();
         }
 
-        drawOverview();
         drawDetail();
       } catch(e) {
         loadSt.textContent = 'Erreur : ' + e.message;
@@ -252,6 +268,19 @@
       document.getElementById('res-t1').textContent = r.impact1_ms + ' ms';
       document.getElementById('res-t2').textContent = r.impact2_ms + ' ms';
       document.getElementById('res-dt').textContent = r.delta_ms   + ' ms';
+      if (r.club_label) {
+        document.getElementById('res-club').textContent = r.club_label.toUpperCase();
+      }
+      if (r.speed_range && r.carry_range) {
+        document.getElementById('res-range').textContent =
+          `${r.speed_range[0]}–${r.speed_range[1]} km/h · ${r.carry_range[0]}–${r.carry_range[1]} m`;
+      }
+      if (r.carry_m !== undefined) {
+        document.getElementById('res-carry-val').innerHTML =
+          r.carry_m + '<span class="carry-unit">m</span>';
+        document.getElementById('res-yards').textContent = '≈ ' + r.carry_yards + ' yds';
+        document.getElementById('res-carry').style.display = 'flex';
+      }
       document.getElementById('result-box').style.display = 'flex';
     }
 
@@ -283,50 +312,19 @@
       ctx.stroke();
     }
 
-    function drawOverview() {
-      if (!audioBuffer) return;
-      const W = ovCanvas.width, H = ovCanvas.height;
-      const data = audioBuffer.getChannelData(0);
-      ovCtx.fillStyle = '#0a120a'; ovCtx.fillRect(0, 0, W, H);
-      drawWave(ovCtx, W, H, data, 0, data.length, '#3a6a3a');
-
-      const ws = Math.max(0, zoomCenter - zoomFraction/2);
-      const we = Math.min(1, zoomCenter + zoomFraction/2);
-      ovCtx.fillStyle   = '#7ec87e18'; ovCtx.fillRect(ws*W, 0, (we-ws)*W, H);
-      ovCtx.strokeStyle = '#7ec87e55'; ovCtx.lineWidth = 1;
-      ovCtx.strokeRect(ws*W, 0, (we-ws)*W, H);
-
-      const dur = audioBuffer.duration;
-      markers.forEach(m => {
-        const x = (m.t / dur) * W;
-        ovCtx.strokeStyle = m.color; ovCtx.lineWidth = 1.5;
-        ovCtx.beginPath(); ovCtx.moveTo(x, 0); ovCtx.lineTo(x, H); ovCtx.stroke();
-      });
-
-      const pt = getCurrentTime();
-      const px = (pt / dur) * W;
-      ovCtx.strokeStyle = '#ffffff66'; ovCtx.lineWidth = 1;
-      ovCtx.beginPath(); ovCtx.moveTo(px, 0); ovCtx.lineTo(px, H); ovCtx.stroke();
-    }
-
     function drawDetail() {
       if (!audioBuffer) return;
-      const W = dtCanvas.width, H = dtCanvas.height;
+      const W    = dtCanvas.width, H = dtCanvas.height;
       const data = audioBuffer.getChannelData(0);
       const dur  = audioBuffer.duration;
-      const ws   = Math.max(0, zoomCenter - zoomFraction/2);
-      const we   = Math.min(1, zoomCenter + zoomFraction/2);
-      const s0   = Math.floor(ws * data.length);
-      const s1   = Math.floor(we * data.length);
 
       dtCtx.fillStyle = '#0a120a'; dtCtx.fillRect(0, 0, W, H);
 
       // ticks
-      const tStart = ws * dur * 1000, tEnd = we * dur * 1000;
-      const step = pickStep(tEnd - tStart);
-      const first = Math.ceil(tStart / step) * step;
-      for (let tk = first; tk <= tEnd; tk += step) {
-        const x = ((tk/1000/dur) - ws) / (we - ws) * W;
+      const durMs = dur * 1000;
+      const step  = pickStep(durMs);
+      for (let tk = 0; tk <= durMs; tk += step) {
+        const x = (tk / durMs) * W;
         dtCtx.strokeStyle = '#1a2a1a'; dtCtx.lineWidth = 1;
         dtCtx.beginPath(); dtCtx.moveTo(x, 0); dtCtx.lineTo(x, H); dtCtx.stroke();
         dtCtx.fillStyle = '#3a5a3a'; dtCtx.font = '10px monospace';
@@ -337,12 +335,11 @@
       dtCtx.strokeStyle = '#1a2a1a'; dtCtx.lineWidth = 1;
       dtCtx.beginPath(); dtCtx.moveTo(0, H/2); dtCtx.lineTo(W, H/2); dtCtx.stroke();
 
-      drawWave(dtCtx, W, H, data, s0, s1, '#7ec87e');
+      drawWave(dtCtx, W, H, data, 0, data.length, '#7ec87e');
 
       // markers
       markers.forEach((m, i) => {
-        if (m.t < ws * dur || m.t > we * dur) return;
-        const x = ((m.t / dur) - ws) / (we - ws) * W;
+        const x = (m.t / dur) * W;
         dtCtx.strokeStyle = m.color; dtCtx.lineWidth = m.auto ? 2 : 1.5;
         dtCtx.setLineDash(m.auto ? [] : [4, 3]);
         dtCtx.beginPath(); dtCtx.moveTo(x, 0); dtCtx.lineTo(x, H); dtCtx.stroke();
@@ -354,14 +351,12 @@
 
       // playhead
       const pt = getCurrentTime();
-      if (pt >= ws * dur && pt <= we * dur) {
-        const px = ((pt / dur) - ws) / (we - ws) * W;
-        dtCtx.strokeStyle = '#ffffffaa'; dtCtx.lineWidth = 1.5;
-        dtCtx.beginPath(); dtCtx.moveTo(px, 0); dtCtx.lineTo(px, H); dtCtx.stroke();
-      }
+      const px = (pt / dur) * W;
+      dtCtx.strokeStyle = '#ffffffaa'; dtCtx.lineWidth = 1.5;
+      dtCtx.beginPath(); dtCtx.moveTo(px, 0); dtCtx.lineTo(px, H); dtCtx.stroke();
 
       document.getElementById('detail-range').textContent =
-        `${(ws * dur * 1000).toFixed(0)}ms – ${(we * dur * 1000).toFixed(0)}ms`;
+        `0ms – ${durMs.toFixed(0)}ms  ·  ${audioBuffer.sampleRate} Hz`;
     }
 
     function pickStep(rangeMs) {
@@ -419,35 +414,15 @@
 
     function animate() {
       if (!isPlaying) return;
-      const t = getCurrentTime();
-      timeDisp.textContent = (t * 1000).toFixed(0) + ' ms';
-      if (zoomFraction < 1) {
-        const r = t / audioBuffer.duration;
-        const h = zoomFraction / 2;
-        zoomCenter = Math.max(h, Math.min(1 - h, r));
-      }
-      drawOverview(); drawDetail();
+      timeDisp.textContent = (getCurrentTime() * 1000).toFixed(0) + ' ms';
+      drawDetail();
       animFrame = requestAnimationFrame(animate);
     }
 
     // ── Canvas interactions ───────────────────────────────────────────────────
-    ovCanvas.addEventListener('click', e => {
-      if (!audioBuffer) return;
-      const r = e.offsetX / ovCanvas.clientWidth;
-      const t = r * audioBuffer.duration;
-      playOffset = t;
-      const h = zoomFraction / 2;
-      zoomCenter = Math.max(h, Math.min(1 - h, r));
-      if (isPlaying) play(t);
-      else { timeDisp.textContent = (t * 1000).toFixed(0) + ' ms'; drawOverview(); drawDetail(); }
-    });
-
     dtCanvas.addEventListener('click', e => {
       if (!audioBuffer) return;
-      const ws  = Math.max(0, zoomCenter - zoomFraction/2);
-      const we  = Math.min(1, zoomCenter + zoomFraction/2);
-      const r   = ws + (e.offsetX / dtCanvas.clientWidth) * (we - ws);
-      const t   = r * audioBuffer.duration;
+      const t = (e.offsetX / dtCanvas.clientWidth) * audioBuffer.duration;
 
       if (e.shiftKey) {
         if (!markers.length) return;
@@ -461,7 +436,7 @@
           label: ''
         });
       }
-      renderMarkers(); drawOverview(); drawDetail();
+      renderMarkers(); drawDetail();
     });
 
     // ── Markers ───────────────────────────────────────────────────────────────
@@ -503,7 +478,7 @@
 
     function removeMarker(i) {
       markers.splice(i, 1);
-      renderMarkers(); drawOverview(); drawDetail();
+      renderMarkers(); drawDetail();
     }
 
     load();

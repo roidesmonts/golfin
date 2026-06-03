@@ -40,19 +40,6 @@
     #status.active  { color: #7ec87e; border-color: #7ec87e; box-shadow: 0 0 12px #7ec87e44; }
     #status.error   { color: #e07e7e; border-color: #e07e7e; }
 
-    canvas#waveform {
-      width: 100%;
-      max-width: 700px;
-      height: 160px;
-      background: #0a120a;
-      border: 1px solid #2a3a2a;
-      border-radius: 8px;
-      margin-bottom: 1.5rem;
-      display: block;
-      transition: border-color 0.1s;
-    }
-    canvas#waveform.triggered { border-color: #e0c87e; box-shadow: 0 0 20px #e0c87e44; }
-
     .row {
       width: 100%;
       max-width: 700px;
@@ -225,8 +212,6 @@
 
   <div id="status">EN ATTENTE</div>
 
-  <canvas id="waveform" width="700" height="160"></canvas>
-
   <div class="row">
     <label><span>NIVEAU SONORE</span><span id="db-label">— dB</span></label>
     <div class="bar-bg"><div id="level-bar"></div></div>
@@ -247,6 +232,23 @@
     <label><span>SEUIL DE DÉTECTION</span><span id="threshold-label">-5 dB</span></label>
     <input type="range" id="threshold" min="-60" max="0" value="-5" step="1"
            oninput="document.getElementById('threshold-label').textContent = this.value + ' dB'">
+  </div>
+
+  <div class="row">
+    <label><span>CLUB</span></label>
+    <select id="club-select" onchange="localStorage.setItem('club', this.value)">
+      <option value="driver">Driver</option>
+      <option value="3w">3-bois</option>
+      <option value="5w">5-bois</option>
+      <option value="4i">4-fer</option>
+      <option value="5i">5-fer</option>
+      <option value="6i">6-fer</option>
+      <option value="7i">7-fer</option>
+      <option value="8i">8-fer</option>
+      <option value="9i">9-fer</option>
+      <option value="pw">Pitching Wedge</option>
+      <option value="sw">Sand Wedge</option>
+    </select>
   </div>
 
   <div id="state-badge">—</div>
@@ -290,14 +292,13 @@
     let postSamplesCollected = 0;
 
     // ── DOM ───────────────────────────────────────────────────────────────────
-    const canvas     = document.getElementById('waveform');
-    const canvasCtx  = canvas.getContext('2d');
     const statusEl   = document.getElementById('status');
     const levelBar   = document.getElementById('level-bar');
     const dbValue    = document.getElementById('db-value');
     const dbLabel    = document.getElementById('db-label');
     const btn        = document.getElementById('btn');
     const micSelect  = document.getElementById('mic-select');
+    const clubSelect = document.getElementById('club-select');
     const badge      = document.getElementById('state-badge');
     const resultEl   = document.getElementById('result');
     const shotCanvas  = document.getElementById('shot-waveform');
@@ -324,6 +325,9 @@
 
     populateMics();
     navigator.mediaDevices.addEventListener('devicechange', populateMics);
+
+    const savedClub = localStorage.getItem('club');
+    if (savedClub) clubSelect.value = savedClub;
 
     async function onMicChange() {
       if (running) { stop(); await start(); }
@@ -386,8 +390,6 @@
       dbValue.textContent  = '— dB';
       dbLabel.textContent  = '— dB';
       setBadge('', '—');
-      canvas.className = '';
-      canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
     // ── Audio processing ──────────────────────────────────────────────────────
@@ -415,7 +417,6 @@
           postSamplesNeeded    = Math.ceil((POST_BUFFER_MS / 1000) * audioCtx.sampleRate);
           postSamplesCollected = 0;
           setBadge('triggered', 'IMPACT DÉTECTÉ');
-          canvas.className = 'triggered';
         }
 
       } else if (detectionState === 'triggered') {
@@ -424,7 +425,6 @@
         if (postSamplesCollected >= postSamplesNeeded) {
           detectionState = 'sending';
           setBadge('sending', 'ENVOI...');
-          canvas.className = '';
           sendAudio();
         }
       }
@@ -521,6 +521,7 @@
       const blob      = encodeWAV(allChunks, audioCtx.sampleRate);
       const form      = new FormData();
       form.append('file', blob, `shot_${Date.now()}.wav`);
+      form.append('club', clubSelect.value);
 
       try {
         const resp = await fetch('/analyze', { method: 'POST', body: form });
@@ -574,32 +575,16 @@
       if (!running) return;
       animFrame = requestAnimationFrame(draw);
 
-      const bufLen   = analyser.fftSize;
-      const data     = new Float32Array(bufLen);
+      const bufLen = analyser.fftSize;
+      const data   = new Float32Array(bufLen);
       analyser.getFloatTimeDomainData(data);
 
-      // waveform
-      canvasCtx.fillStyle = '#0a120a';
-      canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
-      canvasCtx.beginPath();
-      canvasCtx.strokeStyle = detectionState === 'triggered' ? '#e0c87e' : '#7ec87e';
-      canvasCtx.lineWidth   = 1.5;
-      const sw = canvas.width / bufLen;
-      let x = 0;
-      for (let i = 0; i < bufLen; i++) {
-        const y = (data[i] * 0.5 + 0.5) * canvas.height;
-        i === 0 ? canvasCtx.moveTo(x, y) : canvasCtx.lineTo(x, y);
-        x += sw;
-      }
-      canvasCtx.stroke();
-
-      // RMS → dB for level bar
       let rms = 0;
       for (let i = 0; i < bufLen; i++) rms += data[i] ** 2;
       rms = Math.sqrt(rms / bufLen);
-      const db       = rms > 0.00001 ? 20 * Math.log10(rms) : -96;
-      const clamped  = Math.max(-60, Math.min(0, db));
-      const pct      = ((clamped + 60) / 60) * 100;
+      const db      = rms > 0.00001 ? 20 * Math.log10(rms) : -96;
+      const clamped = Math.max(-60, Math.min(0, db));
+      const pct     = ((clamped + 60) / 60) * 100;
       levelBar.style.width = pct + '%';
       const dbStr = db < -90 ? '— dB' : db.toFixed(1) + ' dB';
       dbValue.textContent = dbStr;
