@@ -3,12 +3,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Golfin · Parcours</title>
 <meta name="theme-color" content="#f7f8f2">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=7">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=9">
 <link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <link rel="stylesheet" href="/static/parcours.css">
 <script defer src="/static/leaflet/leaflet.js"></script>
 <script defer src="/static/ploermel.js"></script>
 <script defer src="/static/parcours.js"></script>
+<script defer src="/static/session.js"></script>
 </head><body>
 <header><nav>
 <div class="logo"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M17 3Q27 0 37 10L18 17V30H15V4Z"/><path fill="none" stroke="currentColor" stroke-width="3.5" d="M10 24C-10 31 16 41 33 33Q41 26 23 24"/></svg>Golfin</div>
@@ -67,6 +68,7 @@
 <label>Nom du golf<input id="courseName" maxlength="60" required pattern=".*\S.*"></label>
 <button class="primary">Démarrer</button>
 </form>
+<form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
 </dialog>
 <dialog id="target">
 <button class="close" aria-label="Fermer">×</button>

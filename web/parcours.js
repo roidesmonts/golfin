@@ -278,10 +278,4 @@ $('coordinates').onsubmit = e => {
   save()
 }
 render()
-$('offline').textContent = 'Pour jouer sans serveur, ouvre cette page en HTTPS avec un certificat de confiance.'
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/parcours-sw.js',{scope:'/parcours'})
-    .then(()=>navigator.serviceWorker.ready)
-    .then(()=> $('offline').textContent='Score et distances disponibles hors connexion sur cet appareil. La vue satellite nécessite Internet.')
-    .catch(()=> $('offline').textContent='Mode hors connexion indisponible. Vérifie le certificat HTTPS.')
-}
+$('offline').textContent = 'En cas de coupure, garde cette page ouverte. La vue satellite et la reconnexion nécessitent Internet.'

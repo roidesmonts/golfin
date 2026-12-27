@@ -10,3 +10,5 @@ key.pem
 .vercel/
 dist-parcours/
 node_modules/
+
+.env.*

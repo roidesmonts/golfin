@@ -24,6 +24,9 @@ test('Impact simulé, analyse FastAPI, sauvegarde navigateur et réécoute',asyn
       }
     })
     await page.goto(process.env.PARCOURS_URL || 'http://localhost:8181/')
+    await page.fill('input[name=code]', process.env.GOLFIN_PASSWORD)
+    await page.click('button.primary')
+    await page.waitForSelector('#resultsTab')
     await page.click('#action')
     await page.waitForSelector('#review')
     const result=page.waitForResponse(r=>r.request().method()==='POST')

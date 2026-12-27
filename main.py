@@ -13,7 +13,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from scipy.signal import butter, sosfilt
 
+from access import install_access
+
 app = FastAPI()
+install_access(app)
 app.mount("/static", StaticFiles(directory="web"), name="web")
 # Sur Vercel, aucune prise ne doit dépendre du disque d’une instance.
 BROWSER_STORAGE = os.getenv('VERCEL') == '1' or bool(os.getenv('AWS_LAMBDA_FUNCTION_NAME'))

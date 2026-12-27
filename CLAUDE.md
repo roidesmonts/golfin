@@ -1,6 +1,6 @@
 # Golfin
 
-Application de détection acoustique des grattes sur tapis. Lancer `./start-session.sh` pour trois heures de HTTPS local. Le certificat et sa clé restent locaux. Ouvrir la racine depuis le téléphone sur le même réseau de confiance. Le serveur ne gère pas d’authentification.
+Application de détection acoustique des grattes sur tapis. Lancer `./start-session.sh` pour trois heures de HTTPS local. Le certificat et sa clé restent locaux. Ouvrir la racine depuis le téléphone sur le même réseau de confiance. Le serveur vérifie la session signée sur chaque requête privée. Voir DEPLOIEMENT.md pour les secrets.
 
 ## Architecture
 
@@ -21,4 +21,4 @@ Ouvrir `/parcours` sur le téléphone. La première partie charge les 9 trous du
 
 Les parties, les coordonnées des greens et les distances au moment des coups restent dans le stockage local du navigateur pour cette origine. La position du joueur reste en mémoire. La carte charge les images satellite Esri en ligne à l’ouverture du sélecteur. Leaflet 1.9.4 est fourni dans `web/leaflet` avec sa licence.
 
-Pour rouvrir la page loin du serveur, utiliser une origine HTTPS de confiance avec une adresse stable. Un certificat auto-signé accepté via un avertissement peut bloquer le service worker. Avant de partir, attendre le message de disponibilité hors connexion, enregistrer les greens, puis tester le rechargement de `/parcours` en mode avion. Le mode Locale a toujours besoin du serveur. Incrémenter la version du cache dans `web/parcours-sw.js` lors des modifications des fichiers mis en cache.
+Garder la page ouverte en cas de coupure. Une connexion est requise pour la rouvrir. Le service worker de transition supprime les anciennes copies publiques du parcours.

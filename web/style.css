@@ -134,3 +134,13 @@ input{display:block;width:100%;border:1px solid #becbc0;border-radius:10px;paddi
 #keepAwake{display:inline-block;width:17px;height:17px;vertical-align:middle;margin:0 6px 0 0;accent-color:var(--ink)}
 #training>.sub label{margin:0}
 @media(max-width:680px){.mode,.tabs button{font-size:14px}.tabs{height:46px}.tabs+.heading{margin-top:15px}}
+
+.login{background:#073f36 url(course.svg) center bottom / cover no-repeat;min-height:100vh;display:grid;align-items:center}
+.login main{width:min(100%,470px);padding-block:36px}
+.login .logo{color:white;justify-content:center;text-shadow:0 1px 5px #073f36}
+.login .card{box-shadow:0 12px 50px #06251e44}
+.login .primary{width:100%;margin-top:16px}
+.login [role=alert]{color:#a6361e}
+.login p:last-child{text-align:center;margin-bottom:0}
+.logout{border-top:1px solid var(--line);margin-top:24px;padding-top:18px}
+.logout button{width:100%;padding:8px;color:#a6361e}

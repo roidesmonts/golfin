@@ -3,8 +3,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Golfin · Contact au sol</title>
 <meta name="theme-color" content="#f7f8f2">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=7">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=9">
 <script defer src="/static/app.js?v=8"></script>
+<script defer src="/static/session.js"></script>
 </head><body>
 <header><nav>
 <div class="logo"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M17 3Q27 0 37 10L18 17V30H15V4Z"/><path fill="none" stroke="currentColor" stroke-width="3.5" d="M10 24C-10 31 16 41 33 33Q41 26 23 24"/></svg>Golfin</div>
@@ -59,6 +60,7 @@
 <p id="notice"></p>
 <button class="primary" id="apply">Enregistrer</button>
 <div id="archives"></div></form>
+<form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
 <div id="tips" hidden>
 <h3>Tester le contact</h3>
 <p>Place le téléphone sur le côté, à 50 cm de la balle, micro dégagé et hors de la trajectoire. Garde la page visible.</p>

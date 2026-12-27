@@ -3,7 +3,7 @@ const {chromium} = require('playwright')
 const assert = require('node:assert/strict')
 const test = require('node:test')
 
-test('Partie, distance GPS et reprise hors connexion', async () => {
+test('Partie, distance GPS et reprise après coupure', async () => {
   const browser = await chromium.launch()
   try {
     const context = await browser.newContext({
@@ -17,6 +17,9 @@ test('Partie, distance GPS et reprise hors connexion', async () => {
     const click = id => page.click('#'+id)
     const text = id => page.textContent('#'+id)
     await page.goto(process.env.PARCOURS_URL || 'http://localhost:8181/')
+    await page.fill('input[name=code]', process.env.GOLFIN_PASSWORD)
+    await page.click('button.primary')
+    await page.waitForSelector('#resultsTab')
     await click('resultsTab')
     await click('courseTab')
     await page.waitForURL('**/parcours')
@@ -72,10 +75,9 @@ test('Partie, distance GPS et reprise hors connexion', async () => {
     await click('gps')
     await page.waitForSelector('#meters:text("111")')
     assert.equal(await text('score'),'0 coup')
-    await page.waitForSelector('text=Score et distances disponibles')
     await context.setOffline(true)
-    await page.reload()
     await click('add')
+    await context.setOffline(false)
     await page.reload()
     assert.equal(await text('score'),'1 coup · -3')
     await click('rounds')
