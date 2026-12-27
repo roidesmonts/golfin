@@ -1,0 +1,43 @@
+.pill,#prev,#next,select,#list button{border:1px solid var(--line);border-radius:24px;padding:10px 16px;background:white;font-size:14px;white-space:nowrap}
+#name,#list button{overflow-wrap:anywhere;white-space:normal}
+.play{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}
+#scene{background-size:900px 100%;background-position:66% center}
+#scene:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#073f36 10%,#073f36cb 36%,transparent 80%);z-index:-1}
+.copy{padding:32px;min-height:354px}
+h2{font:700 86px/1 'Segoe UI',Arial,sans-serif;letter-spacing:-4px;margin:12px 0}
+h2 small{color:var(--lime);font-size:34px}
+#green{color:white;padding:16px 0 0;text-decoration:underline;text-underline-offset:5px}
+#entry{margin:0}
+#prev,#next{font-size:26px;line-height:1;width:44px;height:44px;background:var(--paper)}
+select{font:inherit;color:inherit;width:100%;border-radius:12px;margin-top:5px}
+#par{width:75px;margin:0}
+#entry label{margin:0}
+#count{margin-left:auto}
+#add{width:100%;margin-top:16px}
+#shots{max-height:180px;overflow:auto}
+#shots div{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+#undo,#locate{padding:12px 0 0;color:#226e53}
+#holes{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:16px}
+#holes button{flex-direction:column;gap:2px;background:var(--paper);border-radius:12px;padding:10px 0;font-size:20px}
+#holes [aria-current=true]{background:var(--ink);color:white}
+#holes [aria-current=true] small{color:var(--lime)}
+#score{font-size:15px;text-align:right}
+#offline{margin:16px 4px}
+#list button{width:100%;margin:7px 0;border-radius:12px}
+#create{margin-top:24px}
+#target{max-width:min(660px,96%)}
+#map{height:clamp(200px,40dvh,420px);border-radius:12px}
+#coordinates label{min-width:0;flex:1}
+@media(max-width:800px){
+.play{grid-template-columns:100%;gap:12px}
+#scene{background-size:650px 100%;background-position:right bottom}
+.copy{min-height:0;padding:20px}
+h2{font-size:60px;margin:6px 0}
+.copy .primary{margin-top:12px;padding:12px 18px}
+#holes{grid-template-columns:repeat(5,1fr)}
+.pill{padding:9px 12px;font-size:13px}
+#entry .sub{margin:10px 0}
+}
+#edges{background:#073f36cf;border-radius:12px;padding:5px 10px;margin-bottom:8px;font-size:15px}
+#edges b{color:var(--lime)}
+main a{color:inherit}

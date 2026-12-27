@@ -1,0 +1,7 @@
+recordings/
+venv/
+dist-parcours/
+*.pem
+.env*
+__pycache__/
+node_modules/

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golfin · Contact au sol</title>
+<meta name="theme-color" content="#f7f8f2">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=7">
+<script defer src="/static/app.js?v=8"></script>
+</head><body>
+<header><nav>
+<div class="logo"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M17 3Q27 0 37 10L18 17V30H15V4Z"/><path fill="none" stroke="currentColor" stroke-width="3.5" d="M10 24C-10 31 16 41 33 33Q41 26 23 24"/></svg>Golfin</div>
+<span class="mode selected" aria-current="page">Locale</span>
+<button class="mode" id="courseTab">Parcours</button>
+</nav></header>
+<main>
+<div class="tabs"><button id="sessionTab" class="selected">Séance</button><button id="resultsTab">Résultats</button>
+<button id="settings" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="6" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button>
+</div>
+<div class="heading"><h1 id="title">Contact au sol</h1>
+<button id="setup"><svg viewBox="0 0 24 24"><path d="M17 2 9 19q-1 3-5 2t-1-5l7-1M15 5l3 1"/><circle cx="18" cy="19" r="2"/></svg><span id="clubInfo"></span> <span>⌄</span></button></div>
+<section id="training">
+<article id="scene">
+<div class="copy">
+<div class="eyebrow"><i></i><span id="status">Micro inactif</span></div>
+<h2 id="message" aria-live="polite">Prêt à frapper ?</h2>
+<div id="rise" hidden aria-live="polite"></div>
+<p id="guide">Active le micro, puis joue un coup.<br>La capture se déclenche à l’impact.</p>
+<div id="meter" hidden></div>
+<button id="action" class="primary" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2m-7 9v3"/></svg><span id="actionName">Activer le micro</span></button>
+</div></article>
+<div class="row sub">
+<label><input type="checkbox" id="keepAwake"> Garder l’écran allumé</label>
+<small id="wakeStatus" role="status"></small>
+</div>
+<section id="review" hidden class="card">
+<h3>Quel contact as-tu observé ?</h3>
+<p>Balle seule = aucun contact du club avec le tapis. En cas de doute, choisis « Incertain ».</p>
+<div id="answers"></div>
+<div class="row"><audio id="audio" controls></audio><button id="discard">Écarter</button></div>
+</section>
+<p id="error" role="alert"></p>
+<div class="row sub"><div class="switch"><button id="blind" class="active">Validation</button><button id="live">Entraînement</button></div>
+<button id="help"><span>?</span> Mode d’emploi</button></div>
+<label id="continuous" hidden><input type="checkbox" id="repeat"> Mains libres · son et reprise après 4 s</label>
+<div id="targets" class="card">
+<div class="row"><h3>Progression de la séance</h3><span id="total"></span></div>
+<div id="goals"></div></div>
+</section>
+<section id="results" hidden class="card">
+<h3>Détection des grattes</h3><p>Seules les prises annotées avant le verdict et avec un signal exploitable servent à évaluer le seuil de 0,40 ms. Les scores évaluent uniquement la détection des grattes. La distinction « Balle seule » reste expérimentale et ne compte pas dans ces scores.</p>
+<div id="metrics"></div><p id="details"></p>
+</section>
+<section class="card"><div class="row"><h3>Dernières frappes</h3><button id="new">+ Nouvelle séance</button></div>
+<p id="saved" role="status"></p><div id="history"></div></section>
+</main>
+<dialog id="modal"><button class="close" aria-label="Fermer">×</button>
+<form id="config"><h3>Ma séance</h3>
+<label>Club<input id="club" required maxlength="30" value="Sand wedge"></label>
+<label>Distance du micro en cm<input type="number" id="distance" min="10" max="300" required value="50"></label>
+<p id="notice"></p>
+<button class="primary" id="apply">Enregistrer</button>
+<div id="archives"></div></form>
+<div id="tips" hidden>
+<h3>Tester le contact</h3>
+<p>Place le téléphone sur le côté, à 50 cm de la balle, micro dégagé et hors de la trajectoire. Garde la page visible.</p>
+<p><b>Validation</b> · Alterne les intentions de frappe. Vérifie la trace sur le tapis avant de choisir la catégorie. Vise 10 prises exploitables par catégorie. Une trace ambiguë reste hors bilan.</p>
+<p><b>Entraînement</b> · Le verdict s’affiche directement après chaque coup. En mains libres, deux notes descendantes indiquent « Balle seule probable », une note grave une gratte, une note moyenne un contact avec le tapis incertain et deux notes identiques une prise indéterminée. Le micro reste actif entre les coups jusqu’à l’arrêt, la mise en arrière-plan ou une minute sans frappe.</p>
+<p>La montée des aigus de −50 à −35 dBFS au-dessus de 6 kHz sert d’indice. À partir de 0,40 ms, l’application signale une gratte probable. Cette règle expérimentale ne mesure ni la profondeur de la gratte ni le point bas du swing.</p>
+<p>Le grand chiffre indique la montée des aigus. Golfin mesure aussi la durée cumulée des aigus au-dessus de −50 dBFS pendant les 12 ms suivant le début détecté de l’impact. Sous le seuil de gratte, moins de 10 ms d’aigus suggèrent une balle seule. Sinon, le contact avec le tapis reste incertain.</p>
+<p>Une seconde de son par prise conservée est envoyée au serveur pour analyse. <span id="storageInfo"></span> Un bruit fort peut aussi déclencher le micro.</p>
+</div>
+</dialog></body></html>

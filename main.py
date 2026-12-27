@@ -1,171 +1,161 @@
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import JSONResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
-import shutil, os
-import numpy as np
-import scipy.io.wavfile as wav
-from scipy.signal import savgol_filter, find_peaks
+"""Golfin — entraînement au contact et validation en aveugle."""
+import io
+import json
+import os
+import wave
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
+
+import numpy as np
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from scipy.signal import butter, sosfilt
 
 app = FastAPI()
-os.makedirs("recordings", exist_ok=True)
-os.makedirs("static", exist_ok=True)
+app.mount("/static", StaticFiles(directory="web"), name="web")
+# Sur Vercel, aucune prise ne doit dépendre du disque d’une instance.
+BROWSER_STORAGE = os.getenv('VERCEL') == '1' or bool(os.getenv('AWS_LAMBDA_FUNCTION_NAME'))
+ROOT = Path("recordings/contact")
+LABELS = {'ball', 'ball_only', 'ball_then_mat', 'light', 'heavy', 'unknown', 'unverified'}
+THRESHOLD = .40
+# Critère exploratoire sur les prises au sand wedge à 50 cm.
+POST_SECONDS = .012
+BALL_ONLY_MS = 10
+DETECTOR_VERSION = 4
 
-RESULT_FILE = Path("recordings/last_result.json")
 
-def _load_result() -> dict:
+def detect(raw):
     try:
-        return __import__("json").loads(RESULT_FILE.read_text()) if RESULT_FILE.exists() else {}
-    except Exception:
-        return {}
-
-def _save_result(r: dict) -> None:
-    RESULT_FILE.write_text(__import__("json").dumps(r))
-
-last_result: dict = _load_result()
-
-app.mount("/static", StaticFiles(directory="static"), name="static")
-
-DISTANCE_M = 2.0  # distance balle → drap en mètres
-
-# Coefficients carry : carry_m = k × speed_kmh
-# Calibrés sur les moyennes TrackMan (carry réel, conditions standard)
-CARRY_COEFF = {
-    "driver": 0.783,
-    "3w":     0.773,
-    "5w":     0.725,
-    "4i":     0.664,
-    "5i":     0.645,
-    "6i":     0.625,
-    "7i":     0.598,
-    "8i":     0.573,
-    "9i":     0.549,
-    "pw":     0.535,
-    "sw":     0.504,
-}
-
-CLUB_LABELS = {
-    "driver": "Driver",  "3w": "3-bois",  "5w": "5-bois",
-    "4i": "4-fer",       "5i": "5-fer",   "6i": "6-fer",
-    "7i": "7-fer",       "8i": "8-fer",   "9i": "9-fer",
-    "pw": "Pitching Wedge", "sw": "Sand Wedge",
-}
-
-# Plages de vitesse balle attendues (km/h) pour un amateur jusqu'à bon niveau
-SPEED_RANGES = {
-    "driver": (140, 250), "3w": (130, 235), "5w": (125, 225),
-    "4i":     (120, 200), "5i": (115, 190), "6i": (110, 180),
-    "7i":     (105, 170), "8i": (100, 160), "9i": ( 95, 150),
-    "pw":     ( 90, 140), "sw": ( 80, 125),
-}
-
-def detect_impacts(samples, sr):
-    env = np.abs(samples)
-    env_smooth = savgol_filter(env, window_length=101, polyorder=2)
-    deriv = np.gradient(env_smooth) * sr
-
-    min_gap = int(0.020 * sr)  # 20ms min entre deux impacts
-    deriv_peaks, _ = find_peaks(deriv, height=2.0, distance=min_gap, prominence=1.0)
-
-    if len(deriv_peaks) < 2:
-        return None
-
-    # Les deux pics de dérivée les plus forts = les deux impacts
-    top2 = sorted(np.argsort(deriv[deriv_peaks])[-2:])
-    peak1, peak2 = deriv_peaks[top2[0]], deriv_peaks[top2[1]]
-    if peak1 > peak2:
-        peak1, peak2 = peak2, peak1
-
-    onset1 = find_onset(env_smooth, deriv, peak1, sr=sr, threshold_pct=0.25)
-    onset2 = find_onset(env_smooth, deriv, peak2, floor_idx=peak1, sr=sr, threshold_pct=0.45)
-
-    dt_s  = (onset2 - onset1) / sr
-    speed = DISTANCE_M / dt_s  # m/s
-
-    return {
-        "impact1_ms": round(onset1 / sr * 1000, 1),
-        "impact2_ms": round(onset2 / sr * 1000, 1),
-        "delta_ms":   round(dt_s * 1000, 1),
-        "speed_ms":   round(speed, 1),
-        "speed_kmh":  round(speed * 3.6, 0),
-    }
-
-def find_onset(env_smooth, deriv, peak_idx, floor_idx=0, window_s=0.040, sr=48000, threshold_pct=0.25):
-    search_start = max(floor_idx, peak_idx - int(window_s * sr))
-    local_min = search_start + int(np.argmin(env_smooth[search_start:peak_idx]))
-    threshold = deriv[peak_idx] * threshold_pct
-    for i in range(local_min, peak_idx):
-        if deriv[i] > threshold:
-            return i
-    return local_min
+        with wave.open(io.BytesIO(raw)) as audio:
+            sr = audio.getframerate()
+            if (audio.getnchannels() != 1 or audio.getsampwidth() != 2 or
+                    not 32000 <= sr <= 96000 or audio.getnframes() != sr):
+                raise ValueError
+            pcm = np.frombuffer(audio.readframes(sr), dtype='<i2')
+            if len(pcm) != sr:
+                raise ValueError
+    except (wave.Error, EOFError, ValueError, OverflowError):
+        raise HTTPException(422, "WAV mono 16 bits d’une seconde attendu.")
+    # Le déclenchement se trouve à 300 ms. Éviter de se caler sur le filet.
+    low, high = round(.27*sr), round(.33*sr)
+    signal = pcm.astype(float)/32768
+    center = low + int(np.argmax(abs(signal[low:high])))
+    near = pcm[center-sr//20:center+sr//20]
+    metrics = dict(rate=sr, center=center, threshold=THRESHOLD, prediction='unknown',
+                   rise=None, reason='', rails=int(((near == 32767) | (near == -32768)).sum()))
+    metrics['detector_version'] = DETECTOR_VERSION
+    clipped = 'Signal saturé. Éloigne un peu le téléphone.'
+    if metrics['rails'] > 1:
+        return dict(metrics, reason=clipped)
+    if abs(signal[center]) < .10:
+        return dict(metrics, reason='Impact trop faible. Vérifie la position du micro.')
+    # Même calcul que etude_contact.py. Fenêtres adaptées à la fréquence réelle.
+    x = signal[center-round(.1*sr):center+round(.03*sr)]
+    hf = sosfilt(butter(4, 6000, btype='high', fs=sr, output='sos'), x)
+    width = round(.00025*sr)
+    power = np.convolve(hf**2, np.ones(width)/width, 'valid')[round(.07*sr):]
+    strong = np.flatnonzero(power >= 10**(-3.5))
+    if not len(strong):
+        return dict(metrics, reason='Aigus insuffisants pour mesurer le contact.')
+    i = int(strong[0])
+    # Filtre causal : les échantillons après la dernière fenêtre ne
+    # participent pas au calcul. Un seul pic tardif est toléré.
+    if metrics['rails']:
+        rail = center-sr//20 + int(np.flatnonzero((near == 32767) | (near == -32768))[0])
+        end = center-round(.1*sr)+round(.07*sr)+i+width
+        if rail < end:
+            return dict(metrics, reason=clipped)
+        metrics['late_peak_ms'] = round((rail-end+1)*1000/sr, 3)
+    a = max(0, i-round(.006*sr))
+    j = a + int(np.flatnonzero(power[a:i+1] >= 1e-5)[0])
+    if j == a:
+        return dict(metrics, reason='Bruit avant l’impact. Recommence au calme.')
+    rise = (i-j)*1000/sr
+    onset = center-round(.1*sr)+round(.07*sr)+i
+    # Durée cumulée des fenêtres RMS actives à partir du premier
+    # passage à −35 dBFS. Le dernier calcul utilise width-1 points en plus.
+    length = round(POST_SECONDS*sr)
+    post = power[i:i+length]
+    if len(post) == length and (not metrics['rails'] or rail >= onset+length+width-1):
+        active_ms = np.count_nonzero(post >= 1e-5)*1000/sr
+        metrics['hf_ms'] = round(active_ms, 4)
+    if rise < THRESHOLD:
+        brief = metrics.get('hf_ms', BALL_ONLY_MS) < BALL_ONLY_MS
+        metrics['contact'] = 'ball_only' if brief else 'uncertain'
+    return dict(metrics, rise=round(rise, 4), prediction='ground' if rise >= THRESHOLD else 'ball')
 
 
 @app.get("/")
-def root():
-    return FileResponse("static/index.html")
+@app.get("/validation")
+def home():
+    return FileResponse("web/index.html", headers={"Cache-Control": "no-store"})
 
-@app.get("/analyse")
-def analyse():
-    return FileResponse("static/analyse.html")
 
-def _enrich(r: dict) -> dict:
-    """Ajoute les champs carry/range s'ils sont absents (résultats anciens)."""
-    club = r.get("club", "driver")
-    if club not in CARRY_COEFF:
-        club = "driver"
-    if "carry_m" not in r:
-        k = CARRY_COEFF[club]
-        carry_m = round(k * r["speed_kmh"])
-        r = {**r, "club": club, "club_label": CLUB_LABELS[club],
-             "carry_m": carry_m, "carry_yards": round(carry_m / 0.9144)}
-    if "speed_range" not in r:
-        k = CARRY_COEFF[club]
-        smin, smax = SPEED_RANGES[club]
-        r = {**r, "speed_range": [smin, smax],
-             "carry_range": [round(k * smin), round(k * smax)]}
-    return r
+@app.get("/parcours")
+def course():
+    return FileResponse("web/parcours.html", headers={"Cache-Control": "no-cache"})
 
-@app.get("/last_result")
-def get_last_result():
-    if not last_result:
-        return JSONResponse({"error": "aucun résultat"}, status_code=404)
-    return JSONResponse(_enrich(last_result))
 
-@app.get("/last_shot")
-def last_shot():
-    path = Path("recordings/last_shot.wav")
-    if not path.exists():
-        return JSONResponse({"error": "aucun fichier"}, status_code=404)
-    return FileResponse(path, media_type="audio/wav", filename="last_shot.wav")
+@app.get("/parcours-sw.js")
+def course_worker():
+    return FileResponse("web/parcours-sw.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
-@app.post("/analyze")
-async def analyze(file: UploadFile = File(...), club: str = Form("driver")):
-    global last_result
-    path = "recordings/last_shot.wav"
-    with open(path, "wb") as f:
-        shutil.copyfileobj(file.file, f)
 
-    sr, data = wav.read(path)
-    samples = data.astype(np.float32) / 32768.0
-    if samples.ndim > 1:
-        samples = samples[:, 0]
+@app.get("/api/{session}")
+def history(session: UUID):
+    if BROWSER_STORAGE:
+        return JSONResponse([], headers={"X-Golfin-Storage": "browser", "Cache-Control": "no-store"})
+    rows = []
+    for p in (ROOT/session.hex).glob("*.json"):
+        row = json.loads(p.read_text())
+        legacy_peak = row.get('detector_version', 1) == 1 and row['rails'] == 1
+        if legacy_peak or (row['prediction'] != 'unknown' and row.get('detector_version', 1) < DETECTOR_VERSION):
+            row.pop('decay_db', None)
+            row.pop('contact', None)
+            try:
+                revised = detect(p.with_suffix(".wav").read_bytes())
+            except (OSError, HTTPException):
+                revised = None
+            if revised and revised['prediction'] != 'unknown':
+                if legacy_peak:
+                    row['reanalysis'] = revised
+                elif revised['prediction'] == row['prediction']:
+                    row.update({k: revised[k] for k in ('contact', 'hf_ms') if k in revised})
+        rows.append(row)
+    return sorted(rows, key=lambda row: row['time'])
 
-    result = detect_impacts(samples, sr)
 
-    if result is None:
-        return JSONResponse({"status": "erreur", "detail": "deux impacts non détectés"})
+@app.get("/api/{session}/{take}.wav")
+def recording(session: UUID, take: UUID):
+    path = ROOT/session.hex/(take.hex+'.wav')
+    if BROWSER_STORAGE or not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="audio/wav")
 
-    club = club if club in CARRY_COEFF else "driver"
-    k = CARRY_COEFF[club]
-    carry_m = round(k * result["speed_kmh"])
-    smin, smax = SPEED_RANGES[club]
-    result["club"]         = club
-    result["club_label"]   = CLUB_LABELS[club]
-    result["carry_m"]      = carry_m
-    result["carry_yards"]  = round(carry_m / 0.9144)
-    result["speed_range"]  = [smin, smax]
-    result["carry_range"]  = [round(k * smin), round(k * smax)]
 
-    last_result = result
-    _save_result(result)
-    return JSONResponse({"status": "ok", **result})
+@app.post("/api/{session}/{take}")
+async def save(session: UUID, take: UUID, file: UploadFile = File(...),
+               label: str = Form(...), club: str = Form(..., max_length=30),
+               distance: int = Form(..., ge=10, le=300), settings: str = Form(...,max_length=1500)):
+    if label not in LABELS or not club.strip():
+        raise HTTPException(422, 'Vérifie les réglages de la séance.')
+    folder = ROOT/session.hex
+    meta = folder/(take.hex+'.json')
+    raw = await file.read(200001)
+    if not BROWSER_STORAGE and meta.exists():
+        return json.loads(meta.read_text())
+    if len(raw)>200000:
+        raise HTTPException(413, 'Enregistrement trop long.')
+    row = dict(id=take.hex, time=datetime.now(timezone.utc).isoformat(), label=label,
+               club=club, distance=distance, settings=settings, **detect(raw))
+    if BROWSER_STORAGE:
+        return row
+    folder.mkdir(parents=True, exist_ok=True)
+    meta.with_suffix('.wav').write_bytes(raw)
+    tmp = meta.with_suffix('.tmp')
+    tmp.write_text(json.dumps(row,ensure_ascii=False,indent=2))
+    tmp.replace(meta)
+    return row

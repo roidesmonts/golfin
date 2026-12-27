@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golfin · Parcours</title>
+<meta name="theme-color" content="#f7f8f2">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=7">
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/parcours.css">
+<script defer src="/static/leaflet/leaflet.js"></script>
+<script defer src="/static/ploermel.js"></script>
+<script defer src="/static/parcours.js"></script>
+</head><body>
+<header><nav>
+<div class="logo"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M17 3Q27 0 37 10L18 17V30H15V4Z"/><path fill="none" stroke="currentColor" stroke-width="3.5" d="M10 24C-10 31 16 41 33 33Q41 26 23 24"/></svg>Golfin</div>
+<a href="/" class="mode">Locale</a>
+<span class="mode selected" aria-current="page">Parcours</span>
+</nav></header>
+<main>
+<div class="heading">
+<h1 id="name">Ma partie</h1>
+<button class="pill" id="rounds">Mes parties ⌄</button>
+</div>
+<p role="alert" id="error"></p>
+<div class="play">
+<section id="scene">
+<div class="copy">
+<div class="eyebrow"><i></i> <span id="targetLabel">Centre du green</span></div>
+<h2><span id="meters">—</span> <small>m</small></h2>
+<div id="edges" hidden>Entrée <b id="front"></b> · Fond <b id="back"></b></div>
+<p id="gpsStatus" role="status">GPS inactif</p>
+<button class="primary" id="gps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg><span id="gpsLabel">Activer le GPS</span></button>
+<button id="green">Placer le green ↗</button>
+</div></section>
+<section class="card" id="entry">
+<div class="row"><button id="prev" aria-label="Trou précédent">‹</button><h3 id="hole"></h3><button id="next" aria-label="Trou suivant">›</button></div>
+<div class="row sub"><label for="par">Par</label><select id="par" aria-label="Par du trou"><option value="">—</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+<strong id="count" aria-live="polite"></strong></div>
+<label for="club">Club ou pénalité</label>
+<select id="club"><option>Driver</option><option>Bois 3</option><option>Bois 5</option><option>Hybride</option><option>Fer 3</option><option>Fer 4</option><option>Fer 5</option><option>Fer 6</option><option>Fer 7</option><option>Fer 8</option><option>Fer 9</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option><option>Putter</option><option>Pénalité</option></select>
+<button class="primary" id="add">＋ Ajouter un coup</button>
+<div id="shots"></div>
+<button id="undo" hidden>Annuler le dernier coup</button>
+</section>
+</div>
+<section class="card">
+<div class="row"><h3>Carte de score</h3><strong id="score"></strong></div>
+<div id="holes"></div>
+<p id="summary"></p>
+<button class="pill" id="finish">Terminer la partie</button>
+</section>
+<p>Greens de Ploërmel © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="/static/ploermel.js">Données ODbL</a></p>
+<p id="offline" role="status"></p>
+</main>
+<dialog id="library">
+<button class="close" aria-label="Fermer">×</button>
+<h3>Mes parties</h3>
+<p>Les parties sont enregistrées dans ce navigateur.</p>
+<div id="list"></div>
+<form id="create">
+<h3>Nouvelle partie</h3>
+<label>Parcours<select id="template">
+<option value="lac9">Ploërmel · 9 trous · Par 36</option>
+<option value="lac18">Ploërmel · 2 × 9 trous · Par 72</option>
+<option value="9">Autre golf · 9 trous</option>
+<option value="18">Autre golf · 18 trous</option>
+</select></label>
+<label>Nom du golf<input id="courseName" maxlength="60" required pattern=".*\S.*"></label>
+<button class="primary">Démarrer</button>
+</form>
+</dialog>
+<dialog id="target">
+<button class="close" aria-label="Fermer">×</button>
+<h3 id="targetTitle"></h3>
+<p>Touche le centre du green sur la carte ou saisis ses coordonnées en degrés décimaux.</p>
+<div id="map"></div>
+<p id="mapStatus" role="status"></p>
+<button id="locate">Me situer sur la carte</button>
+<form id="coordinates">
+<div class="row">
+<label>Latitude<input required type="number" step="any" min="-90" max="90" id="lat"></label>
+<label>Longitude<input required type="number" step="any" min="-180" max="180" id="lng"></label>
+</div>
+<button class="primary">Enregistrer le green</button>
+</form>
+<p>La vue satellite nécessite Internet. Esri reçoit les requêtes des zones affichées.</p>
+</dialog>
+</body></html>
