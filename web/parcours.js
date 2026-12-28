@@ -132,8 +132,8 @@ function total(r) {
   return r.holes.reduce((sum,h) => sum + holeScore(h),0)
 }
 const strokes = n => n+' coup'+(n>1?'s':'')
-const clubs=['Driver','Fer S','Fer 8','Fer 5']
-const clubName=name=>name==='SW'?'Fer S':name
+const clubs=['Driver','Fer 5','Fer 8','Sand wedge']
+const clubName=name=>['SW','Fer S'].includes(name)?'Sand wedge':name
 const dateOf=card=>new Date(card.date).toLocaleDateString('fr-FR')
 const isStats=location.pathname==='/stats'
 let card,cardIndex,ending,rememberCourse=()=>{}

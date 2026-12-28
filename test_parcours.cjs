@@ -25,7 +25,7 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     await page.waitForSelector('text=GPS ±')
     assert.equal(await text('meters'),'361')
     assert.ok(parseInt(await text('front'))<361 && parseInt(await text('back'))>361)
-    assert.deepEqual(await page.locator('#quickClubs button').allTextContents(),['Driver','Fer S','Fer 8','Fer 5'])
+    assert.deepEqual(await page.locator('#quickClubs button').allTextContents(),['Driver','Fer 5','Fer 8','Sand wedge'])
     for(const [i,par] of [4,4,3,5,4,4,4,3,5].entries()){
       if(i)await click('next')
       assert.equal(await text('par'),'Par '+par)
@@ -49,7 +49,7 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     await context.setOffline(false)
     await page.reload()
     assert.equal(await text('hole'),'Trou 10')
-    assert.equal(await text('count'),'1 coup · Fer 5')
+    assert.equal(await text('count'),'1 coup · Sand wedge')
     await click('endHole')
     await click('morePutt')
     await click('morePutt')
