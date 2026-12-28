@@ -51,6 +51,9 @@
 <h3>Coups par club</h3><p id="statsSummary"></p>
 <div id="clubStats"></div>
 <p id="statsNote">Distances estimées entre deux positions GPS consécutives du même trou. Les coups sans mesure comptent uniquement dans les totaux.</p>
+<h3>Putting par distance de départ</h3>
+<p>Seuls les trous avec une distance au premier putt renseignée sont inclus.</p>
+<div id="puttingStats"></div>
 </section>
 <section class="card" id="generalPanel" hidden><h3>Stats générales</h3><p>Les statistiques en ligne seront disponibles ici ultérieurement.</p></section>
 </section>
@@ -89,8 +92,10 @@
 <h3 id="endTitle"></h3>
 <p id="endDetails"></p>
 <div class="row stepper">Putts <div><button id="lessPutt" aria-label="Retirer un putt">−</button><b id="putts">0</b><button id="morePutt" aria-label="Ajouter un putt">+</button></div></div>
-<div class="row stepper">Pénalités <div><button id="lessPenalty" aria-label="Retirer une pénalité">−</button><b id="penalties">0</b><button id="morePenalty" aria-label="Ajouter une pénalité">+</button></div></div>
-<small id="included"></small>
+<label id="puttField" hidden>Premier putt · distance au trou (m)
+<input id="puttDistance" inputmode="decimal" placeholder="Facultatif · ex. 2,5" autocomplete="off" aria-describedby="puttError">
+</label>
+<small id="puttError" role="alert"></small>
 <p id="endScore"></p>
 <button id="confirmEnd" class="primary">Valider</button>
 </dialog>

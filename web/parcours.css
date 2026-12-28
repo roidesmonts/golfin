@@ -62,7 +62,12 @@ a{color:inherit}
 #clubStats .row span{flex:1}
 #clubStats .row small{text-align:right;white-space:pre-line}
 #clubStats .row{flex-wrap:wrap}
-#statsNote{font-size:13px}
+#statsNote,#analysisPanel h3+p{font-size:13px}
+#statsNote{margin-bottom:26px}
+#puttingStats div{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+#puttingStats small{display:block;margin-top:5px}
+#puttField{margin-top:4px}
+#puttError{color:#a6361e}
 @media(max-width:680px){
  #play{min-height:calc(100dvh - 82px);gap:clamp(8px,2.3dvh,20px)}
  #range{height:clamp(235px,45dvh,412px)}

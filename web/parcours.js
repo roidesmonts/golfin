@@ -146,7 +146,11 @@ function move(i){
 const incidents={lost:'Hors limites / balle perdue',water:'Zone à pénalité',unplayable:'Balle injouable'}
 const canReport=()=>!round.done && current().shots.length<99 && !!current().shots.length &&
   !['Putter','Pénalité'].includes(current().shots.at(-1).club)
-const shotLabel=s=>s.incident?'Pénalité · '+incidents[s.incident]:clubName(s.club)
+function shotLabel(s){
+  if(s.incident)return 'Pénalité · '+incidents[s.incident]
+  if(s.firstPuttM)return 'Putter · à '+s.firstPuttM.toLocaleString('fr-FR')+' m du trou'
+  return clubName(s.club)
+}
 function openIncident(){
   if(!canReport())return
   $('incidentTitle').textContent='Incident · '+clubName(current().shots.at(-1).club)
@@ -197,45 +201,55 @@ $('prev').onclick=()=>move(round.index-1)
 $('next').onclick=()=>move(round.index+1)
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 
-// Putts et pénalités sont des totaux. Revalider un trou ne les double pas.
 const countClub=(h,name)=>h.shots.filter(s=>s.club===name).length
+const firstPutt=h=>h.shots.find(s=>s.club==='Putter')
+function puttDistance(){
+  const raw=ending.distance.trim().replace(',','.')
+  if(!ending.putts || !raw)return null
+  const m=Number(raw)
+  return /^(?:[0-9]+|[0-9]*[.][0-9]{1,2})$/.test(raw) && m>0 && m<=100 ? m : NaN
+}
 function updateEnd(){
   const h=current()
-  const base=h.shots.length-countClub(h,'Putter')-countClub(h,'Pénalité')
+  const base=h.shots.length-countClub(h,'Putter')
   $('endTitle').textContent='Fin du trou '+(round.index+1)
-  $('endDetails').textContent=strokes(base)+' hors putts et pénalités'
+  $('endDetails').textContent=strokes(base)+' avant les putts'
   $('putts').textContent=ending.putts
-  $('penalties').textContent=ending.penalties
-  const recorded=h.shots.filter(s=>s.club==='Pénalité').slice(0,ending.penalties)
-  const reasons=recorded.filter(s=>s.incident).map(s=>incidents[s.incident])
-  $('included').textContent=reasons.length?'Déjà inclus · '+reasons.join(', '):''
+  $('puttField').hidden=!ending.putts
+  const invalid=Number.isNaN(puttDistance())
+  $('puttError').textContent=invalid?'Indique entre 0,01 et 100 m ou laisse le champ vide.':''
   $('lessPutt').disabled=!ending.putts
-  $('lessPenalty').disabled=!ending.penalties
-  const n=base+ending.putts+ending.penalties
+  const n=base+ending.putts
+  $('morePutt').disabled=n>=99
   $('endScore').textContent=strokes(n)+(h.par?' · Par '+h.par:'')
-  $('confirmEnd').disabled=!n || n>99
+  $('confirmEnd').disabled=!n || n>99 || invalid
   $('confirmEnd').textContent=round.index===round.holes.length-1?'Terminer la partie':'Valider et passer au trou suivant'
 }
 function endHole(saved){
   const h=current()
-  ending=saved || {putts:countClub(h,'Putter'),penalties:countClub(h,'Pénalité')}
+  ending={putts:saved?.putts??countClub(h,'Putter'),
+    distance:saved?.distance??firstPutt(h)?.firstPuttM?.toLocaleString('fr-FR')??''}
+  $('puttDistance').value=ending.distance
   updateEnd()
   $('ending').showModal()
 }
-for(const [id,key] of [['Putt','putts'],['Penalty','penalties']]){
-  $('less'+id).onclick=()=>{ending[key]--;updateEnd()}
-  $('more'+id).onclick=()=>{ending[key]++;updateEnd()}
-}
+$('puttDistance').oninput=e=>{ending.distance=e.target.value;updateEnd()}
+$('lessPutt').onclick=()=>{ending.putts--;updateEnd()}
+$('morePutt').onclick=()=>{ending.putts++;updateEnd()}
 $('endHole').onclick=()=>round.done?openLibrary():endHole()
 $('confirmEnd').onclick=()=>{
   const h=current()
-  for(const [club,n] of [['Pénalité',ending.penalties],['Putter',ending.putts]]){
-    let delta=n-countClub(h,club)
-    while(delta<0){
-      h.shots.splice(h.shots.map(s=>s.club).lastIndexOf(club),1)
-      delta++
-    }
-    for(let i=0;i<delta;i++)h.shots.push({club})
+  let delta=ending.putts-countClub(h,'Putter')
+  while(delta<0){
+    h.shots.splice(h.shots.findLastIndex(s=>s.club==='Putter'),1)
+    delta++
+  }
+  for(let i=0;i<delta;i++)h.shots.push({club:'Putter'})
+  const first=firstPutt(h)
+  if(first){
+    const meters=puttDistance()
+    if(meters===null)delete first.firstPuttM
+    else first.firstPuttM=meters
   }
   $('ending').close()
   if(round.index+1===round.holes.length)round.done=true
@@ -327,7 +341,38 @@ $('create').onsubmit=e=>{
   save()
 }
 
+function renderPutting(){
+  const ranges=[
+    [1,'Jusqu’à 1 m'],[3,'Plus de 1 à 3 m'],[6,'Plus de 3 à 6 m'],
+    [10,'Plus de 6 à 10 m'],[Infinity,'Plus de 10 m']
+  ].map(([max,label])=>({max,label,holes:0,total:0,one:0,three:0}))
+  for(const r of rounds)for(const h of r.holes){
+    const meters=firstPutt(h)?.firstPuttM
+    if(!meters)continue
+    const group=ranges.find(g=>meters<=g.max)
+    const n=countClub(h,'Putter')
+    group.holes++
+    group.total+=n
+    if(n===1)group.one++
+    if(n>=3)group.three++
+  }
+  const panel=$('puttingStats')
+  panel.replaceChildren()
+  for(const g of ranges){
+    if(!g.holes)continue
+    const row=document.createElement('div')
+    const avg=(g.total/g.holes).toLocaleString('fr-FR',{maximumFractionDigits:2})
+    row.textContent=g.label+' · '+g.holes+' trou'+(g.holes>1?'s':'')
+    const detail=document.createElement('small')
+    const rate=n=>Math.round(100*n/g.holes)+' %'
+    detail.textContent=avg+' putt'+(g.total>g.holes?'s':'')+' en moyenne · '+rate(g.one)+' en 1 putt · '+rate(g.three)+' en 3 putts ou plus'
+    row.append(detail)
+    panel.append(row)
+  }
+  if(!panel.childElementCount)panel.textContent='Ajoute une distance dans « Fin du trou » pour commencer.'
+}
 function renderStats(){
+  renderPutting()
   const groups=new Map()
   let n=0
   for(const r of rounds)for(const h of r.holes)h.shots.forEach((s,i)=>{

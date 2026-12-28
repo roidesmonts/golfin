@@ -73,5 +73,24 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     assert.equal((await saved).status(),200)
     const updated=(await (await mobile.request.get('/api/parties')).json()).cards[0]
     assert.equal(updated.holes[0].shots[1].incident,'lost')
+    await mobile.click('#endHole')
+    await mobile.click('#morePutt')
+    await mobile.fill('#puttDistance','8.5')
+    const putted=mobile.waitForResponse(r=>r.request().method()==='PUT')
+    await mobile.click('#confirmEnd')
+    assert.equal((await putted).status(),200)
+    const hole=(await (await mobile.request.get('/api/parties')).json()).cards[0].holes[0]
+    assert.equal(hole.shots[1].incident,'lost')
+    assert.equal(hole.shots[2].firstPuttM,8.5)
+    await mobile.click('#prev')
+    await mobile.click('#endHole')
+    assert.equal(await mobile.inputValue('#puttDistance'),'8,5')
+    await mobile.click('#lessPutt')
+    const cleared=mobile.waitForResponse(r=>r.request().method()==='PUT')
+    await mobile.click('#confirmEnd')
+    assert.equal((await cleared).status(),200)
+    const shots=(await (await mobile.request.get('/api/parties')).json()).cards[0].holes[0].shots
+    assert.equal(shots.length,2)
+    assert.equal(shots[1].incident,'lost')
   }finally{await browser.close()}
 })
