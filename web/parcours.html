@@ -92,10 +92,10 @@
 <h3 id="endTitle"></h3>
 <p id="endDetails"></p>
 <div class="row stepper">Putts <div><button id="lessPutt" aria-label="Retirer un putt">−</button><b id="putts">0</b><button id="morePutt" aria-label="Ajouter un putt">+</button></div></div>
-<label id="puttField" hidden>Premier putt · distance au trou (m)
-<input id="puttDistance" inputmode="decimal" placeholder="Facultatif · ex. 2,5" autocomplete="off" aria-describedby="puttError">
-</label>
-<small id="puttError" role="alert"></small>
+<div id="puttField" hidden>
+<div id="puttTitle">Premier putt <small>Distance facultative</small></div>
+<div id="puttRanges" role="group" aria-labelledby="puttTitle"></div>
+</div>
 <p id="endScore"></p>
 <button id="confirmEnd" class="primary">Valider</button>
 </dialog>

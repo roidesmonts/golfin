@@ -67,7 +67,13 @@ a{color:inherit}
 #puttingStats div{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 #puttingStats small{display:block;margin-top:5px}
 #puttField{margin-top:4px}
-#puttError{color:#a6361e}
+#puttTitle{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:600}
+#puttTitle small{font-weight:400}
+#puttRanges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+#puttRanges button{min-height:48px;border:1px solid var(--line);border-radius:13px;font-size:16px;background:var(--paper)}
+#puttRanges button[aria-pressed=true]{background:var(--forest);color:white}
+#puttRanges button[aria-pressed=true]::before{content:'✓';color:var(--lime)}
+@media(max-width:360px){#ending{padding:18px}#puttRanges button{font-size:14px}}
 @media(max-width:680px){
  #play{min-height:calc(100dvh - 82px);gap:clamp(8px,2.3dvh,20px)}
  #range{height:clamp(235px,45dvh,412px)}

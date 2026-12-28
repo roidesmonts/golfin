@@ -148,6 +148,7 @@ const canReport=()=>!round.done && current().shots.length<99 && !!current().shot
   !['Putter','Pénalité'].includes(current().shots.at(-1).club)
 function shotLabel(s){
   if(s.incident)return 'Pénalité · '+incidents[s.incident]
+  if(s.firstPuttRange)return 'Putter · '+puttRanges.find(r=>r.id===s.firstPuttRange).label
   if(s.firstPuttM)return 'Putter · à '+s.firstPuttM.toLocaleString('fr-FR')+' m du trou'
   return clubName(s.club)
 }
@@ -203,11 +204,24 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog')
 
 const countClub=(h,name)=>h.shots.filter(s=>s.club===name).length
 const firstPutt=h=>h.shots.find(s=>s.club==='Putter')
-function puttDistance(){
-  const raw=ending.distance.trim().replace(',','.')
-  if(!ending.putts || !raw)return null
-  const m=Number(raw)
-  return /^(?:[0-9]+|[0-9]*[.][0-9]{1,2})$/.test(raw) && m>0 && m<=100 ? m : NaN
+// Seuils métriques proches de 5, 10 et 20 pieds. La borne haute est incluse.
+const puttRanges=[
+  {id:'to1.5',max:1.5,label:'≤ 1,5 m'},
+  {id:'1.5-3',max:3,label:'1,5 – 3 m'},
+  {id:'3-6',max:6,label:'3 – 6 m'},
+  {id:'over6',max:Infinity,label:'> 6 m'}
+]
+function puttRange(shot){
+  if(shot?.firstPuttRange)return shot.firstPuttRange
+  const meters=shot?.firstPuttM
+  return meters>0?puttRanges.find(r=>meters<=r.max)?.id:null
+}
+for(const {id,label} of puttRanges){
+  const b=button('puttRanges',label,()=>{
+    ending.range=ending.range===id?null:id
+    updateEnd()
+  })
+  b.dataset.range=id
 }
 function updateEnd(){
   const h=current()
@@ -216,24 +230,25 @@ function updateEnd(){
   $('endDetails').textContent=strokes(base)+' avant les putts'
   $('putts').textContent=ending.putts
   $('puttField').hidden=!ending.putts
-  const invalid=Number.isNaN(puttDistance())
-  $('puttError').textContent=invalid?'Indique entre 0,01 et 100 m ou laisse le champ vide.':''
+  for(const b of $('puttRanges').children){
+    b.setAttribute('aria-pressed',String(b.dataset.range===ending.range))
+  }
   $('lessPutt').disabled=!ending.putts
   const n=base+ending.putts
   $('morePutt').disabled=n>=99
   $('endScore').textContent=strokes(n)+(h.par?' · Par '+h.par:'')
-  $('confirmEnd').disabled=!n || n>99 || invalid
+  $('confirmEnd').disabled=!n || n>99
   $('confirmEnd').textContent=round.index===round.holes.length-1?'Terminer la partie':'Valider et passer au trou suivant'
 }
 function endHole(saved){
   const h=current()
+  const previous=saved?.distance!=null
+    ? {firstPuttM:Number(saved.distance.replace(',','.'))} : firstPutt(h)
   ending={putts:saved?.putts??countClub(h,'Putter'),
-    distance:saved?.distance??firstPutt(h)?.firstPuttM?.toLocaleString('fr-FR')??''}
-  $('puttDistance').value=ending.distance
+    range:saved && 'range' in saved?saved.range:puttRange(previous)}
   updateEnd()
   $('ending').showModal()
 }
-$('puttDistance').oninput=e=>{ending.distance=e.target.value;updateEnd()}
 $('lessPutt').onclick=()=>{ending.putts--;updateEnd()}
 $('morePutt').onclick=()=>{ending.putts++;updateEnd()}
 $('endHole').onclick=()=>round.done?openLibrary():endHole()
@@ -246,10 +261,11 @@ $('confirmEnd').onclick=()=>{
   }
   for(let i=0;i<delta;i++)h.shots.push({club:'Putter'})
   const first=firstPutt(h)
-  if(first){
-    const meters=puttDistance()
-    if(meters===null)delete first.firstPuttM
-    else first.firstPuttM=meters
+  // Conserver les anciennes mesures exactes si la tranche reste inchangée.
+  if(first && ending.range!==puttRange(first)){
+    delete first.firstPuttM
+    if(ending.range)first.firstPuttRange=ending.range
+    else delete first.firstPuttRange
   }
   $('ending').close()
   if(round.index+1===round.holes.length)round.done=true
@@ -342,14 +358,11 @@ $('create').onsubmit=e=>{
 }
 
 function renderPutting(){
-  const ranges=[
-    [1,'Jusqu’à 1 m'],[3,'Plus de 1 à 3 m'],[6,'Plus de 3 à 6 m'],
-    [10,'Plus de 6 à 10 m'],[Infinity,'Plus de 10 m']
-  ].map(([max,label])=>({max,label,holes:0,total:0,one:0,three:0}))
+  const ranges=puttRanges.map(r=>({...r,holes:0,total:0,one:0,three:0}))
   for(const r of rounds)for(const h of r.holes){
-    const meters=firstPutt(h)?.firstPuttM
-    if(!meters)continue
-    const group=ranges.find(g=>meters<=g.max)
+    const range=puttRange(firstPutt(h))
+    const group=ranges.find(g=>g.id===range)
+    if(!group)continue
     const n=countClub(h,'Putter')
     group.holes++
     group.total+=n

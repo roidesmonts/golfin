@@ -25,6 +25,7 @@ class Shot(Model):
     club: str = Field(min_length=1, max_length=40)
     incident: Literal["lost", "water", "unplayable"] | None = None
     time: int | None = Field(default=None, ge=0)
+    firstPuttRange: Literal["to1.5", "1.5-3", "3-6", "over6"] | None = None
     firstPuttM: float | None = Field(default=None, gt=0, le=100)
     distance: int | None = Field(default=None, ge=0)
     point: tuple[float, float] | None = None
@@ -58,7 +59,9 @@ class Card(Model):
                 raise ValueError('Score incompatible avec les coups saisis')
             first_putt = next((s for s in h.shots if s.club == 'Putter'), None)
             for i, shot in enumerate(h.shots):
-                if shot.firstPuttM is not None and shot is not first_putt:
+                if shot.firstPuttM is not None and shot.firstPuttRange:
+                    raise ValueError('Distance et tranche de putt incompatibles')
+                if (shot.firstPuttM is not None or shot.firstPuttRange) and shot is not first_putt:
                     raise ValueError('Distance réservée au premier putt')
                 if shot.incident and (shot.club != 'Pénalité' or not i or
                                       h.shots[i-1].club in ('Pénalité', 'Putter')):
