@@ -4,6 +4,7 @@ import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -22,6 +23,7 @@ class Model(BaseModel):
 
 class Shot(Model):
     club: str = Field(min_length=1, max_length=40)
+    incident: Literal["lost", "water", "unplayable"] | None = None
     time: int | None = Field(default=None, ge=0)
     distance: int | None = Field(default=None, ge=0)
     point: tuple[float, float] | None = None
@@ -53,6 +55,10 @@ class Card(Model):
         for h in self.holes:
             if h.score is not None and (not self.manual or h.score < len(h.shots)):
                 raise ValueError('Score incompatible avec les coups saisis')
+            for i, shot in enumerate(h.shots):
+                if shot.incident and (shot.club != 'Pénalité' or not i or
+                                      h.shots[i-1].club in ('Pénalité', 'Putter')):
+                    raise ValueError('Incident sans coup associé')
             for pos in [h.green, *(s.point for s in h.shots)]:
                 if pos and (abs(pos[0]) > 90 or abs(pos[1]) > 180):
                     raise ValueError('Coordonnées invalides')

@@ -143,6 +143,25 @@ function move(i){
   render()
   rememberCourse()
 }
+const incidents={lost:'Hors limites / balle perdue',water:'Zone à pénalité',unplayable:'Balle injouable'}
+const canReport=()=>!round.done && current().shots.length<99 && !!current().shots.length &&
+  !['Putter','Pénalité'].includes(current().shots.at(-1).club)
+const shotLabel=s=>s.incident?'Pénalité · '+incidents[s.incident]:clubName(s.club)
+function openIncident(){
+  if(!canReport())return
+  $('incidentTitle').textContent='Incident · '+clubName(current().shots.at(-1).club)
+  $('incidentDialog').showModal()
+}
+$('incident').onclick=openIncident
+for(const [reason,label] of Object.entries(incidents)){
+  button('incidentChoices',label,()=>{
+    $('incidentDialog').close()
+    if(!canReport())return
+    // Le coup qui précède cette pénalité reste compté pour son club.
+    current().shots.push({club:'Pénalité',incident:reason,time:Date.now()})
+    save()
+  }).className='pill'
+}
 function render(){
   if(isStats){renderStats();return}
   const h=current()
@@ -153,6 +172,7 @@ function render(){
   $('next').disabled=round.done || round.index===round.holes.length-1
   const last=h.shots.at(-1)
   $('count').textContent=round.done?scoreText(round):strokes(holeScore(h))+(last?' · '+clubName(last.club):'')
+  $('incident').hidden=!canReport()
   $('undo').hidden=!last || round.done
   $('quickClubs').hidden=round.done
   $('endHole').textContent=round.done?'Nouvelle partie':'Fin du trou →'
@@ -186,6 +206,9 @@ function updateEnd(){
   $('endDetails').textContent=strokes(base)+' hors putts et pénalités'
   $('putts').textContent=ending.putts
   $('penalties').textContent=ending.penalties
+  const recorded=h.shots.filter(s=>s.club==='Pénalité').slice(0,ending.penalties)
+  const reasons=recorded.filter(s=>s.incident).map(s=>incidents[s.incident])
+  $('included').textContent=reasons.length?'Déjà inclus · '+reasons.join(', '):''
   $('lessPutt').disabled=!ending.putts
   $('lessPenalty').disabled=!ending.penalties
   const n=base+ending.putts+ending.penalties
@@ -222,7 +245,7 @@ $('confirmEnd').onclick=()=>{
 }
 
 function measured(shot,next){
-  if(!shot.point || !next?.point || shot.club==='Putter' || shot.club==='Pénalité')return null
+  if(next?.incident || !shot.point || !next?.point || shot.club==='Putter' || shot.club==='Pénalité')return null
   return Math.round(metresBetween(shot.point,next.point))
 }
 function renderCard(){
@@ -254,7 +277,7 @@ function renderCard(){
   h.shots.forEach((s,i)=>{
     const line=document.createElement('div')
     const m=measured(s,h.shots[i+1])
-    line.textContent=(i+1)+' · '+clubName(s.club)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
+    line.textContent=(i+1)+' · '+shotLabel(s)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
     $('shots').append(line)
   })
   if(h.score>h.shots.length)$('shots').append(document.createElement('br'),strokes(h.score-h.shots.length)+' sans détail')
@@ -310,9 +333,11 @@ function renderStats(){
   for(const r of rounds)for(const h of r.holes)h.shots.forEach((s,i)=>{
     const name=clubName(s.club)
     if(name==='Pénalité')return
-    const group=groups.get(name)||{count:0,sum:0,measures:0}
+    const group=groups.get(name)||{count:0,sum:0,measures:0,incidents:{}}
     const m=measured(s,h.shots[i+1])
     if(m!=null){group.sum+=m;group.measures++}
+    const reason=h.shots[i+1]?.incident
+    if(reason)group.incidents[reason]=(group.incidents[reason]||0)+1
     group.count++
     n++
     groups.set(name,group)
@@ -328,6 +353,10 @@ function renderStats(){
     count.textContent=strokes(g.count)
     const avg=document.createElement('small')
     if(g.measures)avg.textContent=Math.round(g.sum/g.measures)+' m de moyenne · '+g.measures+' mes.'
+    for(const [reason,n] of Object.entries(g.incidents)){
+      const rate=Math.round(100*n/g.count)
+      avg.textContent+=(avg.textContent?'\n':'')+incidents[reason]+' · '+n+' ('+rate+' %)'
+    }
     row.append(club,count,avg)
     $('clubStats').append(row)
   }
@@ -405,7 +434,12 @@ function selectPast(i){
   Array.from($('pastScores').children).forEach((el,j)=>el.classList.toggle('current',i===j))
   $('chosen').replaceChildren()
   h.shots.forEach((s,j)=>{
-    button('chosen',clubName(s.club)+' ×',()=>{h.shots.splice(j,1);selectPast(i)})
+    button('chosen',shotLabel(s)+' ×',()=>{
+      // Retirer un club ne doit pas attribuer son incident au club précédent.
+      if(h.shots[j+1]?.incident)delete h.shots[j+1].incident
+      h.shots.splice(j,1)
+      selectPast(i)
+    })
   })
   updateTotals()
 }
@@ -558,7 +592,8 @@ function restoreCourse(view){
   }else if(view.dialog==='scorecard' && view.card){
     const r=rounds.find(r=>r.id===view.card.id)||round
     openCard(r,r.holes[view.card.index]?view.card.index:r.index)
-  }else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
+  }else if(view.dialog==='incidentDialog')openIncident()
+  else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
 }
 $('play').hidden=isStats
 $('stats').hidden=!isStats

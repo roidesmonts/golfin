@@ -22,6 +22,12 @@ main #error:empty{margin:0}
 .edges b{margin-left:5px;font-size:clamp(18px,3.4dvh,27px);color:white;letter-spacing:-.5px}
 #gpsStatus{font-size:12px;color:#d9ede2;line-height:1.2}
 .strokeBar{min-height:36px;font-size:17px}
+#count{margin-right:auto}
+#incident,#undo{flex-shrink:0;white-space:nowrap}
+#incident{font-size:14px;color:#8a4c10;padding:9px 0}
+#incidentChoices{display:grid;gap:10px}
+#incidentChoices button{white-space:normal;min-height:50px}
+@media(max-width:390px){.strokeBar.row{gap:9px;font-size:14px}#incident,.strokeBar #undo{font-size:13px}}
 #undo{font-size:14px;padding:8px 0;color:#336b58}
 #quickClubs,.actions{display:grid;gap:10px}
 #quickClubs{grid-template-columns:repeat(4,1fr)}
@@ -54,7 +60,8 @@ a{color:inherit}
 #stats .tabs{gap:26px}
 #clubStats .row{padding:14px 0;border-top:1px solid var(--line)}
 #clubStats .row span{flex:1}
-#clubStats .row small{text-align:right}
+#clubStats .row small{text-align:right;white-space:pre-line}
+#clubStats .row{flex-wrap:wrap}
 #statsNote{font-size:13px}
 @media(max-width:680px){
  #play{min-height:calc(100dvh - 82px);gap:clamp(8px,2.3dvh,20px)}

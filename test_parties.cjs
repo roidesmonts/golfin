@@ -67,5 +67,11 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     assert.equal((await recorded).status(),200)
     const live=(await (await mobile.request.get('/api/parties')).json()).cards[0]
     assert.deepEqual(live.holes[0].shots[0].point,[47.946,-2.41])
+    await mobile.click('#incident')
+    const saved=mobile.waitForResponse(r=>r.request().method()==='PUT')
+    await mobile.locator('#incidentChoices button').first().click()
+    assert.equal((await saved).status(),200)
+    const updated=(await (await mobile.request.get('/api/parties')).json()).cards[0]
+    assert.equal(updated.holes[0].shots[1].incident,'lost')
   }finally{await browser.close()}
 })

@@ -37,7 +37,7 @@
 <div class="edges"><div>Entrée <b id="front">—</b></div><div>Fond <b id="back">—</b></div></div>
 <div id="gpsStatus" role="status">Recherche GPS…</div>
 </section>
-<div class="row strokeBar"><strong id="count" aria-live="polite"></strong><button id="undo">↶ Annuler</button></div>
+<div class="row strokeBar"><strong id="count" aria-live="polite"></strong><button id="incident" hidden>⚠ Incident</button><button id="undo">↶ Annuler</button></div>
 <div id="quickClubs" aria-label="Ajouter un coup"></div>
 <div class="actions">
 <button id="cardButton"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>Carte de score</button>
@@ -78,12 +78,19 @@
 <button id="edit" class="pill">Modifier la carte</button>
 <button id="finish" class="primary">Terminer la partie</button>
 </dialog>
+<dialog id="incidentDialog" aria-labelledby="incidentTitle">
+<button class="close" aria-label="Fermer">×</button>
+<h3 id="incidentTitle">Incident</h3>
+<p>+1 coup de pénalité. La distance de ce coup sera exclue de la moyenne.</p>
+<div id="incidentChoices"></div>
+</dialog>
 <dialog id="ending">
 <button class="close" aria-label="Fermer">×</button>
 <h3 id="endTitle"></h3>
 <p id="endDetails"></p>
 <div class="row stepper">Putts <div><button id="lessPutt" aria-label="Retirer un putt">−</button><b id="putts">0</b><button id="morePutt" aria-label="Ajouter un putt">+</button></div></div>
 <div class="row stepper">Pénalités <div><button id="lessPenalty" aria-label="Retirer une pénalité">−</button><b id="penalties">0</b><button id="morePenalty" aria-label="Ajouter une pénalité">+</button></div></div>
+<small id="included"></small>
 <p id="endScore"></p>
 <button id="confirmEnd" class="primary">Valider</button>
 </dialog>
