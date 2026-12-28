@@ -654,7 +654,7 @@ function restoreCourse(view){
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
 }
 function setupTopics(previous){
-  const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges'}
+  const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges',scoring:'showScoring'}
   function select(topic){
     $('generalPanel').dataset.topic=topic
     for(const [name,id] of Object.entries(topics)){
@@ -676,6 +676,7 @@ if(isStats){
   setupDriver(previousView)
   setupIrons(previousView)
   setupWedges(previousView)
+  setupScoring(previousView)
   setupTopics(previousView)
   statsPage(!!previousView.general)
 }else startGPS()
@@ -684,6 +685,7 @@ if(!isStats)restoreCourse(previousView)
 function statsView(){
   return {general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap,
     topic:$('generalPanel').dataset.topic,ironIndex:$('irons').dataset.selected,
+    scoreSize:$('scoring').dataset.size,scoreIndex:$('scoring').dataset.selected,
     wedgeIndex:$('wedges').dataset.selected,ironRange:$('ironRange').value,age:$('driverAge').value,group:$('driverGroup').value,
     driverIndex:$('driver').dataset.selected}
 }
