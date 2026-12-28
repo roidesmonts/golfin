@@ -22,7 +22,11 @@
 <button class="pill" id="rounds">Mes parties ⌄</button>
 </div>
 <p role="alert" id="error"></p>
-<div class="play">
+<div class="row archiveBar">
+<button id="past" class="pill">＋ Partie passée</button>
+<small id="sync" role="status">Enregistrement sur cet appareil</small>
+</div>
+<div class="play" id="play">
 <section id="scene">
 <div class="copy">
 <div class="eyebrow"><i></i> <span id="targetLabel">Centre du green</span></div>
@@ -36,9 +40,13 @@
 <div class="row"><button id="prev" aria-label="Trou précédent">‹</button><h3 id="hole"></h3><button id="next" aria-label="Trou suivant">›</button></div>
 <div class="row sub"><label for="par">Par</label><select id="par" aria-label="Par du trou"><option value="">—</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
 <strong id="count" aria-live="polite"></strong></div>
+<p id="entryDate" hidden></p>
+<div id="controls">
+<small>Un appui ajoute un coup</small><div id="quickClubs" aria-label="Ajouter un coup avec ce club"></div>
+<details id="selection"><summary>Choisir avant de valider</summary>
 <label for="club">Club ou pénalité</label>
 <select id="club"><option>Driver</option><option>Bois 3</option><option>Bois 5</option><option>Hybride</option><option>Fer 3</option><option>Fer 4</option><option>Fer 5</option><option>Fer 6</option><option>Fer 7</option><option>Fer 8</option><option>Fer 9</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option><option>Putter</option><option>Pénalité</option></select>
-<button class="primary" id="add">＋ Ajouter un coup</button>
+<button class="primary" id="add">＋ Ajouter un coup</button></details></div>
 <div id="shots"></div>
 <button id="undo" hidden>Annuler le dernier coup</button>
 </section>
@@ -55,7 +63,7 @@
 <dialog id="library">
 <button class="close" aria-label="Fermer">×</button>
 <h3>Mes parties</h3>
-<p>Les parties sont enregistrées dans ce navigateur.</p>
+<button class="pill" id="pastFromList">＋ Partie passée</button>
 <div id="list"></div>
 <form id="create">
 <h3>Nouvelle partie</h3>
@@ -69,6 +77,25 @@
 <button class="primary">Démarrer</button>
 </form>
 <form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
+</dialog>
+<dialog id="archive">
+<button class="close" aria-label="Fermer">×</button>
+<form id="pastForm">
+<h3 id="pastTitle">Partie passée</h3>
+<p>Lac au Duc · Ploërmel</p>
+<div class="row">
+<label>Date de jeu<input id="pastDate" type="date" required></label>
+<label>Format<select id="pastSize"><option value="9">9 trous</option><option value="18">2 × 9 trous</option></select></label>
+</div>
+<p>Saisis le score de chaque trou, pénalités comprises. Laisse les trous inconnus vides.</p>
+<div id="pastScores"></div>
+<div class="row sub"><strong id="pastTotal"></strong><small id="pastProgress"></small></div>
+<div class="row"><h3 id="pastHole"></h3><button type="button" class="pill" id="pastNext">Suivant ›</button></div>
+<p>Clubs facultatifs · Touche un club ajouté pour le retirer.</p>
+<div id="chosen"></div><div id="palette"></div>
+<p id="pastError" role="alert"></p>
+<button type="submit" class="primary">Enregistrer la partie</button>
+</form>
 </dialog>
 <dialog id="target">
 <button class="close" aria-label="Fermer">×</button>

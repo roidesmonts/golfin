@@ -41,3 +41,42 @@ h2{font-size:60px;margin:6px 0}
 #edges{background:#073f36cf;border-radius:12px;padding:5px 10px;margin-bottom:8px;font-size:15px}
 #edges b{color:var(--lime)}
 main a{color:inherit}
+.archiveBar{margin:0 0 16px}
+#sync{text-align:right;max-width:52%}
+#pastFromList{margin:16px 0}
+#list{max-height:34vh;overflow:auto}
+#archive{max-width:min(96%,560px);padding:22px}
+#archive label{margin:0;min-width:0;flex:1}
+#archive input,#archive select{height:44px;background:white;min-width:0;max-width:100%}
+#pastScores{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#pastScores label{text-align:center;font-size:12px}
+#pastScores input{padding:0;text-align:center;font-weight:700}
+#pastScores .current input{border:2px solid #20805e;background:#f0ffda}
+#quickClubs,#palette{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#quickClubs button,#palette button,#chosen button{background:#edf4ee;border-radius:10px;font-size:14px;min-height:42px}
+#chosen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#chosen button{padding:0 9px;background:var(--ink);color:white}
+#pastForm .primary{width:100%;margin-top:12px}
+#pastForm p{margin:8px 0;font-size:13px}
+#pastError{color:#a6361e}
+#archive .sub{margin:14px 0}
+#holes button:disabled{opacity:1}
+@media(min-width:530px){#pastScores{grid-template-columns:repeat(9,1fr)}}
+@media(max-width:390px){#archive{padding:18px 12px}#palette button{font-size:12px}}
+.play.manual{grid-template-columns:100%}
+
+#quickClubs{margin:8px 0}
+#quickClubs button{font-size:clamp(12px,3vw,14px)}
+#quickClubs button:last-child,#palette button:last-child{grid-column:span 2;color:#96442a}
+#selection{margin:10px 0;padding-top:10px}
+#selection summary{font-size:13px;color:var(--muted);text-decoration:underline}
+#selection label{margin-top:10px}
+@media(max-width:500px){
+#entry{padding-block:12px}
+#archive{padding-block:14px}
+#archive .sub{margin-block:8px}
+#pastForm p{margin-block:6px}
+#archive #pastScores input{height:36px}
+#scene .copy{padding-block:14px}
+#scene #green{font-size:13px;padding-top:12px}
+}

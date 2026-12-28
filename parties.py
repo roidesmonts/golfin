@@ -1,0 +1,107 @@
+"""Cartes de score personnelles. Une partie et ses coups forment une écriture atomique."""
+import json
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+router = APIRouter(prefix='/api/parties')
+SCHEMA = """CREATE TABLE IF NOT EXISTS parties (
+    id TEXT PRIMARY KEY, version TEXT NOT NULL, joue_le INTEGER NOT NULL,
+    carte TEXT NOT NULL
+)"""
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+
+
+class Shot(Model):
+    club: str = Field(min_length=1, max_length=40)
+    time: int | None = Field(default=None, ge=0)
+    distance: int | None = Field(default=None, ge=0)
+    point: tuple[float, float] | None = None
+    accuracy: float | None = Field(default=None, ge=0)
+
+
+class Hole(Model):
+    par: int | None = Field(default=None, ge=3, le=6)
+    way: int | None = None
+    green: tuple[float, float] | None = None
+    score: int | None = Field(default=None, ge=1, le=99)
+    shots: list[Shot] = Field(max_length=99)
+
+
+class Card(Model):
+    id: UUID
+    version: UUID
+    name: str = Field(min_length=1, max_length=60)
+    date: int = Field(ge=0, le=8640000000000000)
+    index: int = Field(ge=0)
+    done: bool = False
+    manual: bool = False
+    holes: list[Hole] = Field(min_length=9, max_length=18)
+
+    @model_validator(mode='after')
+    def check_card(self):
+        if len(self.holes) not in (9, 18) or self.index >= len(self.holes):
+            raise ValueError('Nombre de trous incorrect')
+        for h in self.holes:
+            if h.score is not None and (not self.manual or h.score < len(h.shots)):
+                raise ValueError('Score incompatible avec les coups saisis')
+            for pos in [h.green, *(s.point for s in h.shots)]:
+                if pos and (abs(pos[0]) > 90 or abs(pos[1]) > 180):
+                    raise ValueError('Coordonnées invalides')
+        return self
+
+
+def connect():
+    url = os.getenv('TURSO_DATABASE_URL')
+    token = os.getenv('TURSO_AUTH_TOKEN')
+    if url or token:
+        if not url or not token or not url.startswith(('libsql://', 'https://')):
+            raise HTTPException(503, 'Configuration Turso incomplète.')
+        import libsql
+        return libsql.connect(url, auth_token=token)
+    if os.getenv('VERCEL') or os.getenv('AWS_LAMBDA_FUNCTION_NAME'):
+        return None
+    path = Path(os.getenv('GOLFIN_DB', 'recordings/parties.sqlite3'))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(path)
+
+
+@router.get('')
+def list_cards():
+    db = connect()
+    if db is None:
+        return {'storage': 'browser', 'cards': []}
+    with closing(db):
+        db.execute(SCHEMA)
+        db.commit()
+        cards = db.execute('SELECT carte FROM parties ORDER BY joue_le DESC').fetchall()
+    return {'storage': 'turso' if os.getenv('TURSO_DATABASE_URL') else 'sqlite',
+            'cards': [json.loads(row[0]) for row in cards]}
+
+
+@router.put('')
+def put_card(card: Card, previous: UUID | None = None):
+    db = connect()
+    if db is None:
+        raise HTTPException(503, 'Base non configurée.')
+    with closing(db):
+        db.execute(SCHEMA)
+        # Rejouer une requête après une coupure ne doit pas créer de doublon.
+        saved = db.execute("""INSERT INTO parties(id, version, joue_le, carte) VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET version=excluded.version,
+            joue_le=excluded.joue_le, carte=excluded.carte
+            WHERE parties.version=? OR parties.version=excluded.version RETURNING id""",
+            (str(card.id), str(card.version), card.date, card.model_dump_json(exclude_none=True),
+             str(previous) if previous else None)).fetchall()
+        db.commit()
+    if not saved:
+        raise HTTPException(409, 'Partie modifiée sur un autre appareil.')
+    return {'version': card.version}
