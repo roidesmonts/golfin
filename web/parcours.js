@@ -660,9 +660,10 @@ selectedTab.classList.add('selected')
 selectedTab.setAttribute('aria-current','page')
 if(isStats){
   document.title='Golfin · Stats'
+  renderBenchmarks(previousView.handicap)
   statsPage(!!previousView.general)
 }else startGPS()
 render()
 if(!isStats)restoreCourse(previousView)
-rememberCourse=resume.track(isStats?()=>({general:$('analysisPanel').hidden}):courseView)
+rememberCourse=resume.track(isStats?()=>({general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap}):courseView)
 syncRounds(true)

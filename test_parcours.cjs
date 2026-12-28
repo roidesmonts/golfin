@@ -114,7 +114,20 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     assert.match(await text('puttingStats'),/1,5 – 3 m · 1 trou2 putts en moyenne/)
     assert.equal(await page.locator('#puttingStats div').count(),1)
     await click('general')
-    await page.goto('http://localhost:8181/')
+    assert.equal(await page.locator('#generalPanel table').count(),3)
+    assert.equal(await page.locator('#generalPanel a[href^="https://"]').count(),6)
+    assert.equal(await page.locator('#roundRates tbody tr:last-child td:last-child').textContent(),'28%')
+    assert.deepEqual(await page.locator('#riskRates tbody tr:last-child > *').allTextContents(),
+      ['10,97–12,19','25,3%','33,8%','38,6%','43,5%','48,3%'])
+    assert.deepEqual(await page.locator('#makeRates tbody tr:first-child > *').allTextContents(),
+      ['0,91–1,52','69%','63%','55%','47%','43%'])
+    await page.click('#riskRates [data-index="10"] button')
+    assert.equal(await page.locator('#generalPanel td.highlight').count(),16)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await page.goto(new URL('/',page.url()).href)
     await page.waitForSelector('#generalPanel')
+    assert.equal(await page.locator('#generalPanel [data-index="10"] button[aria-pressed=true]').count(),3)
+    await page.click('#makeRates [data-index="10"] button')
+    assert.equal(await page.locator('#generalPanel td.highlight').count(),0)
   }finally{await browser.close()}
 })

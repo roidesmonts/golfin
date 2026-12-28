@@ -1,0 +1,24 @@
+.benchHead{margin:24px 0 16px}
+.benchHead h2{font-size:23px;letter-spacing:-.7px;margin-bottom:4px}
+#generalPanel article{padding:20px}
+#generalPanel article p{margin:6px 0 14px;line-height:1.45}
+#generalPanel table{width:100%;border-spacing:2px;table-layout:fixed;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#generalPanel th,#generalPanel td{padding:8px 0;border-radius:5px}
+#generalPanel th:first-child{width:26%}
+#generalPanel th{background:var(--paper)}
+#generalPanel thead th{padding:0;background:var(--forest);color:white}
+#generalPanel thead button{color:inherit;width:100%;height:44px;font-size:15px}
+#generalPanel td{background:rgba(39,171,119,calc(.04 + .36 * var(--intensity)))}
+#generalPanel #riskRates td{background:rgba(239,139,49,calc(.04 + .39 * var(--intensity)))}
+#generalPanel thead .highlight{background:var(--lime);color:var(--ink)}
+#generalPanel td.highlight{box-shadow:inset 0 0 0 2px var(--forest);font-weight:bold}
+#generalPanel small{display:block;font-size:12px;margin:9px 0}
+#generalPanel footer{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+#generalPanel a{color:#176547;font-size:13px;font-weight:600;text-underline-offset:3px}
+.benchNote{margin:18px 4px 24px;font-size:13px}
+@media(max-width:500px){
+ #generalPanel article{padding:16px 9px}
+ #generalPanel article :is(h3,p,footer,small){margin-inline:5px}
+ #generalPanel table{font-size:clamp(11px,3.15vw,14px)}
+ #generalPanel a{font-size:clamp(11px,3.3vw,13px)}
+}

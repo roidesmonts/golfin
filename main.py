@@ -95,8 +95,8 @@ def detect(raw):
     return dict(metrics, rise=round(rise, 4), prediction='ground' if rise >= THRESHOLD else 'ball')
 
 
-@lru_cache(maxsize=1)
-def course_html():
+@lru_cache(maxsize=2)
+def course_html(stats=False):
     # Une seule requête authentifiée pour lancer le télémètre.
     web = Path("web")
     html = (web/"parcours.html").read_text()
@@ -106,6 +106,11 @@ def course_html():
     for name in ("resume", "ploermel", "parcours", "session"):
         js = (web/f"{name}.js").read_text()
         html = html.replace(f'<script src="/static/{name}.js"></script>', f"<script>{js}</script>")
+    if stats:
+        html = html.replace('data-screen="course"', 'data-screen="stats"')
+        html = html.replace("<!-- putting -->", (web/"putting.html").read_text())
+        html = html.replace("</head>", f"<style>{(web/'putting.css').read_text()}</style></head>")
+        html = html.replace("<!-- benchmarks -->", f"<script>{(web/'putting.js').read_text()}</script>")
     return html
 
 
@@ -117,11 +122,15 @@ def home(request: Request):
         if section == "course":
             return course()
         if section == "stats":
-            return HTMLResponse(course_html().replace('data-screen="course"', 'data-screen="stats"'))
+            return stats_page()
     return FileResponse("web/index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/stats")
+def stats_page():
+    return HTMLResponse(course_html(stats=True))
+
+
 @app.get("/parcours")
 def course():
     return HTMLResponse(course_html())
