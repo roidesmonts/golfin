@@ -11,7 +11,7 @@ function renderBenchmarks(previous){
       cell.querySelector('button')?.setAttribute('aria-pressed',String(active))
     }
   }
-  const meters=ft=>(ft*0.3048).toFixed(2).replace('.',',')
+  const meters=ft=>(ft*0.3048).toFixed(1).replace('.',',')
   function table(id,rows){
     const grid=document.getElementById(id)
     const head=grid.createTHead().insertRow()
