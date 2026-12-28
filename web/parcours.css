@@ -1,50 +1,84 @@
-.pill,#prev,#next,select,#list button{border:1px solid var(--line);border-radius:24px;padding:10px 16px;background:white;font-size:14px;white-space:nowrap}
-#name,#list button{overflow-wrap:anywhere;white-space:normal}
-.play{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}
-#scene{background-size:900px 100%;background-position:66% center}
-#scene:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#073f36 10%,#073f36cb 36%,transparent 80%);z-index:-1}
-.copy{padding:32px;min-height:354px}
-h2{font:700 86px/1 'Segoe UI',Arial,sans-serif;letter-spacing:-4px;margin:12px 0}
-h2 small{color:var(--lime);font-size:34px}
-#green{color:white;padding:16px 0 0;text-decoration:underline;text-underline-offset:5px}
-#entry{margin:0}
-#prev,#next{font-size:26px;line-height:1;width:44px;height:44px;background:var(--paper)}
-select{font:inherit;color:inherit;width:100%;border-radius:12px;margin-top:5px}
-#par{width:75px;margin:0}
-#entry label{margin:0}
-#count{margin-left:auto}
-#add{width:100%;margin-top:16px}
-#shots{max-height:180px;overflow:auto}
-#shots div{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
-#undo,#locate{padding:12px 0 0;color:#226e53}
-#holes{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:16px}
-#holes button{flex-direction:column;gap:2px;background:var(--paper);border-radius:12px;padding:10px 0;font-size:20px}
-#holes [aria-current=true]{background:var(--ink);color:white}
-#holes [aria-current=true] small{color:var(--lime)}
-#score{font-size:15px;text-align:right}
-#offline{margin:16px 4px}
-#list button{width:100%;margin:7px 0;border-radius:12px}
-#create{margin-top:24px}
-#target{max-width:min(660px,96%)}
-#map{height:clamp(200px,40dvh,420px);border-radius:12px}
-#coordinates label{min-width:0;flex:1}
-@media(max-width:800px){
-.play{grid-template-columns:100%;gap:12px}
-#scene{background-size:650px 100%;background-position:right bottom}
-.copy{min-height:0;padding:20px}
-h2{font-size:60px;margin:6px 0}
-.copy .primary{margin-top:12px;padding:12px 18px}
-#holes{grid-template-columns:repeat(5,1fr)}
-.pill{padding:9px 12px;font-size:13px}
-#entry .sub{margin:10px 0}
+body{--space:clamp(10px,2dvh,22px);--forest:#073f36}
+main{max-width:680px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+main #error:empty{margin:0}
+#play{display:flex;flex-direction:column;justify-content:center;min-height:min(840px,calc(100dvh - 100px));gap:var(--space)}
+#play .heading{margin:0;min-height:44px}
+#name{font-size:clamp(20px,5vw,27px);line-height:1.15;letter-spacing:-.8px;overflow-wrap:anywhere}
+.pill,select,#list button{border:1px solid var(--line);border-radius:24px;padding:11px 15px;background:white;font-size:14px;white-space:nowrap;color:var(--ink)}
+.pill svg{width:18px}
+#range{position:relative;isolation:isolate;border-radius:26px;background:radial-gradient(ellipse at 60% 70%,#12624d,transparent 72%),var(--forest);color:white;display:flex;flex-direction:column;justify-content:space-between;text-align:center;overflow:hidden;padding:clamp(13px,2.4dvh,24px);height:clamp(215px,43dvh,405px);font-variant-numeric:tabular-nums}
+.terrain{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:#ddffb2;opacity:.115;fill:none;stroke-width:1.2}
+.holeRow{font-size:clamp(20px,3.8dvh,30px);letter-spacing:-.6px}
+#par{color:var(--lime);font-weight:600;white-space:nowrap}
+#par:not(:empty):before{content:'·';margin:0 10px 0 5px;color:#75ac90}
+.holeRow button,.stepper button{width:44px;height:44px;font:30px/1 Arial;border-radius:50%;border:1px solid #ffffff50;color:white}
+.holeRow button:disabled{opacity:.25}
+.readout .eyebrow{justify-content:center;color:#e3f7e9;gap:4px}
+.distance{display:flex;align-items:baseline;justify-content:center;line-height:1;letter-spacing:-.065em;font-size:min(18dvh,31vw,166px);font-weight:750}
+.distance span{font-size:.26em;color:var(--lime);letter-spacing:0;margin-left:10px}
+.distance.long{font-size:min(14dvh,21vw,112px)}
+.edges{display:grid;grid-template-columns:1fr 1fr;font-size:15px;color:#c3dfd1;align-items:center}
+.edges div+div{border-left:1px solid #ffffff40}
+.edges b{margin-left:5px;font-size:clamp(18px,3.4dvh,27px);color:white;letter-spacing:-.5px}
+#gpsStatus{font-size:12px;color:#d9ede2;line-height:1.2}
+.strokeBar{min-height:36px;font-size:17px}
+#undo{font-size:14px;padding:8px 0;color:#336b58}
+#quickClubs,.actions{display:grid;gap:10px}
+#quickClubs{grid-template-columns:repeat(4,1fr)}
+#quickClubs button,.actions button{border:1px solid #d5e0d6;background:white;min-height:clamp(55px,10dvh,92px);border-radius:18px;font-size:clamp(17px,4.6vw,23px);font-weight:700;letter-spacing:-.5px;box-shadow:0 2px 3px #153e2e08}
+#quickClubs button:active{background:var(--lime);transform:scale(.94)}
+.actions{grid-template-columns:1fr 1fr}
+.actions button{min-height:clamp(48px,7.6dvh,68px);font-size:16px;letter-spacing:-.2px;gap:7px}
+.actions #endHole{background:var(--lime);border-color:#bfe96b}
+#endHole span{font-size:21px}
+button{touch-action:manipulation}
+dialog .primary{margin-top:12px;width:100%}
+#create{margin:18px 0 12px}
+#create .primary{margin:0;white-space:nowrap}
+select{font:inherit;padding:12px}
+#list{margin:14px 0;max-height:42dvh;overflow:auto}
+#list button{width:100%;display:block;white-space:normal;text-align:left;border-radius:14px;margin:6px 0}
+#list small{display:block;color:var(--muted)}
+#warning{color:#a6361e}
+a{color:inherit}
+#holes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
+#holes button{border-radius:12px;padding:9px 3px;font-size:17px;gap:7px;background:var(--paper)}
+#holes button[aria-current=true]{background:var(--ink);color:white}
+#holes button[aria-current=true] small{color:var(--lime)}
+#shots{font-size:14px;line-height:1.7;margin-bottom:16px}
+.stepper{border-top:1px solid var(--line);padding:12px 0;font-weight:600}
+.stepper div{display:flex;align-items:center;gap:16px}
+.stepper button{color:var(--ink);background:var(--paper);font-size:22px}
+.stepper b{min-width:24px;text-align:center;font-size:22px}
+#stats{padding-top:26px}
+#stats .tabs{gap:26px}
+#clubStats .row{padding:14px 0;border-top:1px solid var(--line)}
+#clubStats .row span{flex:1}
+#clubStats .row small{text-align:right}
+#statsNote{font-size:13px}
+@media(max-width:680px){
+ #play{min-height:calc(100dvh - 82px);gap:clamp(8px,2.3dvh,20px)}
+ #range{height:clamp(235px,45dvh,412px)}
+ #quickClubs,.actions{gap:8px}
+ .actions button,.pill{font-size:14px}
+ .pill{padding:10px 12px}
 }
-#edges{background:#073f36cf;border-radius:12px;padding:5px 10px;margin-bottom:8px;font-size:15px}
-#edges b{color:var(--lime)}
-main a{color:inherit}
-.archiveBar{margin:0 0 16px}
-#sync{text-align:right;max-width:52%}
-#pastFromList{margin:16px 0}
-#list{max-height:34vh;overflow:auto}
+@media(max-height:630px){
+ #play{gap:6px}
+ #range{height:43dvh;min-height:214px;padding-block:9px}
+ .distance{font-size:min(16dvh,27vw)}
+ #gpsStatus{font-size:11px}
+ .holeRow button{height:38px;width:38px}
+}
+@media(max-width:355px){.actions button{font-size:13px}.actions svg{display:none}#quickClubs button{font-size:15px}}
+@media(max-height:505px) and (orientation:landscape){
+ nav{height:48px}
+ #play{display:grid;min-height:0;grid-template-columns:1.1fr 1fr;grid-template-rows:auto auto 1fr auto;gap:8px 16px;padding-top:10px}
+ #range{grid-row:1/5;height:calc(100dvh - 75px)}
+ #quickClubs{grid-template-columns:1fr 1fr}
+ #quickClubs button,.actions button{min-height:40px;font-size:14px}
+ .actions svg{display:none}
+}
 #archive{max-width:min(96%,560px);padding:22px}
 #archive label{margin:0;min-width:0;flex:1}
 #archive input,#archive select{height:44px;background:white;min-width:0;max-width:100%}
@@ -52,8 +86,8 @@ main a{color:inherit}
 #pastScores label{text-align:center;font-size:12px}
 #pastScores input{padding:0;text-align:center;font-weight:700}
 #pastScores .current input{border:2px solid #20805e;background:#f0ffda}
-#quickClubs,#palette{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#quickClubs button,#palette button,#chosen button{background:#edf4ee;border-radius:10px;font-size:14px;min-height:42px}
+#palette{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#palette button,#chosen button{background:#edf4ee;border-radius:10px;font-size:14px;min-height:42px}
 #chosen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 #chosen button{padding:0 9px;background:var(--ink);color:white}
 #pastForm .primary{width:100%;margin-top:12px}
@@ -63,20 +97,3 @@ main a{color:inherit}
 #holes button:disabled{opacity:1}
 @media(min-width:530px){#pastScores{grid-template-columns:repeat(9,1fr)}}
 @media(max-width:390px){#archive{padding:18px 12px}#palette button{font-size:12px}}
-.play.manual{grid-template-columns:100%}
-
-#quickClubs{margin:8px 0}
-#quickClubs button{font-size:clamp(12px,3vw,14px)}
-#quickClubs button:last-child,#palette button:last-child{grid-column:span 2;color:#96442a}
-#selection{margin:10px 0;padding-top:10px}
-#selection summary{font-size:13px;color:var(--muted);text-decoration:underline}
-#selection label{margin-top:10px}
-@media(max-width:500px){
-#entry{padding-block:12px}
-#archive{padding-block:14px}
-#archive .sub{margin-block:8px}
-#pastForm p{margin-block:6px}
-#archive #pastScores input{height:36px}
-#scene .copy{padding-block:14px}
-#scene #green{font-size:13px;padding-top:12px}
-}

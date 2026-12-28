@@ -13,7 +13,7 @@ from itsdangerous import BadSignature, TimestampSigner
 COOKIE = '__Host-golfin'
 LIFETIME = 90 * 24 * 60 * 60
 PUBLIC = {'/login', '/static/style.css', '/static/course.svg', '/parcours-sw.js'}
-DESTINATIONS = {'/', '/validation', '/parcours'}
+DESTINATIONS = {'/', '/validation', '/parcours', '/stats'}
 
 
 def install_access(app: FastAPI):

@@ -4,86 +4,94 @@
 <title>Golfin · Parcours</title>
 <meta name="theme-color" content="#f7f8f2">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/static/style.css?v=9">
-<link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <link rel="stylesheet" href="/static/parcours.css">
-<script defer src="/static/resume.js"></script>
-<script defer src="/static/leaflet/leaflet.js"></script>
-<script defer src="/static/ploermel.js"></script>
-<script defer src="/static/parcours.js"></script>
-<script defer src="/static/session.js"></script>
-</head><body>
+</head><body data-screen="course">
 <header><nav>
 <div class="logo"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M17 3Q27 0 37 10L18 17V30H15V4Z"/><path fill="none" stroke="currentColor" stroke-width="3.5" d="M10 24C-10 31 16 41 33 33Q41 26 23 24"/></svg>Golfin</div>
-<a href="/validation" class="mode">Locale</a>
-<span class="mode selected" aria-current="page">Parcours</span>
+<a href="/validation" class="mode">Local</a>
+<a href="/parcours" id="courseTab" class="mode">Parcours</a>
+<a href="/stats" id="statsTab" class="mode">Stats</a>
 </nav></header>
 <main>
-<div class="heading">
-<h1 id="name">Ma partie</h1>
-<button class="pill" id="rounds">Mes parties ⌄</button>
-</div>
 <p role="alert" id="error"></p>
-<div class="row archiveBar">
-<button id="past" class="pill">＋ Partie passée</button>
-<small id="sync" role="status">Enregistrement sur cet appareil</small>
+<section id="play">
+<div class="row heading"><h1 id="name">Lac au Duc</h1>
+<button id="rounds" class="pill"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Mes parties</button></div>
+<section id="range" aria-label="Télémètre">
+<svg class="terrain" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
+<defs><path id="curve" d="M-50 0 Q130 -30 74 77 T-3 230 T-60 350"/></defs>
+<g id="lines">
+<use href="#curve"/><use href="#curve" x="-14" y="-2"/><use href="#curve" x="-28" y="-4"/>
+<use href="#curve" x="-42" y="-6"/><use href="#curve" x="-56" y="-8"/><use href="#curve" x="-70" y="-10"/>
+</g><use href="#lines" transform="rotate(180 200 160)"/>
+</svg>
+<div class="row holeRow">
+<button id="prev" aria-label="Trou précédent">‹</button>
+<div><b id="hole"></b> <span id="par"></span></div>
+<button id="next" aria-label="Trou suivant">›</button>
 </div>
-<div class="play" id="play">
-<section id="scene">
-<div class="copy">
-<div class="eyebrow"><i></i> <span id="targetLabel">Centre du green</span></div>
-<h2><span id="meters">—</span> <small>m</small></h2>
-<div id="edges" hidden>Entrée <b id="front"></b> · Fond <b id="back"></b></div>
-<p id="gpsStatus" role="status">GPS inactif</p>
-<button class="primary" id="gps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg><span id="gpsLabel">Activer le GPS</span></button>
-<button id="green">Placer le green ↗</button>
-</div></section>
-<section class="card" id="entry">
-<div class="row"><button id="prev" aria-label="Trou précédent">‹</button><h3 id="hole"></h3><button id="next" aria-label="Trou suivant">›</button></div>
-<div class="row sub"><label for="par">Par</label><select id="par" aria-label="Par du trou"><option value="">—</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
-<strong id="count" aria-live="polite"></strong></div>
-<p id="entryDate" hidden></p>
-<div id="controls">
-<small>Un appui ajoute un coup</small><div id="quickClubs" aria-label="Ajouter un coup avec ce club"></div>
-<details id="selection"><summary>Choisir avant de valider</summary>
-<label for="club">Club ou pénalité</label>
-<select id="club"><option>Driver</option><option>Bois 3</option><option>Bois 5</option><option>Hybride</option><option>Fer 3</option><option>Fer 4</option><option>Fer 5</option><option>Fer 6</option><option>Fer 7</option><option>Fer 8</option><option>Fer 9</option><option>PW</option><option>GW</option><option>SW</option><option>LW</option><option>Putter</option><option>Pénalité</option></select>
-<button class="primary" id="add">＋ Ajouter un coup</button></details></div>
-<div id="shots"></div>
-<button id="undo" hidden>Annuler le dernier coup</button>
-</section>
+<div class="readout">
+<div class="eyebrow"><svg viewBox="0 0 22 22" width="18" fill="currentColor"><path d="M5 2v18H3V2Zm2 0 13 4-13 5Z"/></svg>Centre du green</div>
+<div class="distance"><strong id="meters">—</strong><span>m</span></div>
 </div>
-<section class="card">
-<div class="row"><h3>Carte de score</h3><strong id="score"></strong></div>
-<div id="holes"></div>
-<p id="summary"></p>
-<button class="pill" id="finish">Terminer la partie</button>
+<div class="edges"><div>Entrée <b id="front">—</b></div><div>Fond <b id="back">—</b></div></div>
+<div id="gpsStatus" role="status">Recherche GPS…</div>
 </section>
-<p>Greens de Ploërmel © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="/static/ploermel.js">Données ODbL</a></p>
-<p id="offline" role="status"></p>
+<div class="row strokeBar"><strong id="count" aria-live="polite"></strong><button id="undo">↶ Annuler</button></div>
+<div id="quickClubs" aria-label="Ajouter un coup"></div>
+<div class="actions">
+<button id="cardButton"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>Carte de score</button>
+<button id="endHole">Fin du trou <span>→</span></button>
+</div>
+</section>
+<section id="stats" hidden>
+<h1>Stats</h1>
+<div class="tabs"><button id="analysis">Analyse</button><button id="general">Stats générales</button></div>
+<section class="card" id="analysisPanel">
+<h3>Coups par club</h3><p id="statsSummary"></p>
+<div id="clubStats"></div>
+<p id="statsNote">Distances estimées entre deux positions GPS consécutives du même trou. Les coups sans mesure comptent uniquement dans les totaux.</p>
+</section>
+<section class="card" id="generalPanel" hidden><h3>Stats générales</h3><p>Les statistiques en ligne seront disponibles ici ultérieurement.</p></section>
+</section>
 </main>
 <dialog id="library">
 <button class="close" aria-label="Fermer">×</button>
 <h3>Mes parties</h3>
-<button class="pill" id="pastFromList">＋ Partie passée</button>
-<div id="list"></div>
-<form id="create">
-<h3>Nouvelle partie</h3>
-<label>Parcours<select id="template">
-<option value="lac9">Ploërmel · 9 trous · Par 36</option>
-<option value="lac18">Ploërmel · 2 × 9 trous · Par 72</option>
-<option value="9">Autre golf · 9 trous</option>
-<option value="18">Autre golf · 18 trous</option>
-</select></label>
-<label>Nom du golf<input id="courseName" maxlength="60" required pattern=".*\S.*"></label>
-<button class="primary">Démarrer</button>
+<form id="create" class="row">
+<select id="template" aria-label="Format de la nouvelle partie"><option value="9">9 trous</option><option value="18">18 trous</option></select>
+<button class="primary">Nouvelle partie</button>
 </form>
+<button id="past" class="pill">＋ Partie passée</button>
+<div id="list"></div>
+<p id="warning" role="status"></p>
+<small>Greens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="/static/ploermel.js">ODbL</a></small>
 <form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
+</dialog>
+<dialog id="scorecard">
+<button class="close" aria-label="Fermer">×</button>
+<h3>Carte de score</h3>
+<p id="cardName"></p>
+<div class="row"><strong id="score"></strong><small id="summary"></small></div>
+<div id="holes"></div>
+<div id="shots"></div>
+<button id="edit" class="pill">Modifier la carte</button>
+<button id="finish" class="primary">Terminer la partie</button>
+</dialog>
+<dialog id="ending">
+<button class="close" aria-label="Fermer">×</button>
+<h3 id="endTitle"></h3>
+<p id="endDetails"></p>
+<div class="row stepper">Putts <div><button id="lessPutt" aria-label="Retirer un putt">−</button><b id="putts">0</b><button id="morePutt" aria-label="Ajouter un putt">+</button></div></div>
+<div class="row stepper">Pénalités <div><button id="lessPenalty" aria-label="Retirer une pénalité">−</button><b id="penalties">0</b><button id="morePenalty" aria-label="Ajouter une pénalité">+</button></div></div>
+<p id="endScore"></p>
+<button id="confirmEnd" class="primary">Valider</button>
 </dialog>
 <dialog id="archive">
 <button class="close" aria-label="Fermer">×</button>
 <form id="pastForm">
 <h3 id="pastTitle">Partie passée</h3>
-<p>Lac au Duc · Ploërmel</p>
+<p id="pastName">Lac au Duc · Ploërmel</p>
 <div class="row">
 <label>Date de jeu<input id="pastDate" type="date" required></label>
 <label>Format<select id="pastSize"><option value="9">9 trous</option><option value="18">2 × 9 trous</option></select></label>
@@ -98,20 +106,9 @@
 <button type="submit" class="primary">Enregistrer la partie</button>
 </form>
 </dialog>
-<dialog id="target">
-<button class="close" aria-label="Fermer">×</button>
-<h3 id="targetTitle"></h3>
-<p>Touche le centre du green sur la carte ou saisis ses coordonnées en degrés décimaux.</p>
-<div id="map"></div>
-<p id="mapStatus" role="status"></p>
-<button id="locate">Me situer sur la carte</button>
-<form id="coordinates">
-<div class="row">
-<label>Latitude<input required type="number" step="any" min="-90" max="90" id="lat"></label>
-<label>Longitude<input required type="number" step="any" min="-180" max="180" id="lng"></label>
-</div>
-<button class="primary">Enregistrer le green</button>
-</form>
-<p>La vue satellite nécessite Internet. Esri reçoit les requêtes des zones affichées.</p>
-</dialog>
+
+<script src="/static/resume.js"></script>
+<script src="/static/ploermel.js"></script>
+<script src="/static/parcours.js"></script>
+<script src="/static/session.js"></script>
 </body></html>

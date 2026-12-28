@@ -197,12 +197,13 @@ function showPage(results){
   $('sessionTab').classList.toggle('selected',!results)
   $('resultsTab').classList.toggle('selected',results)
 }
+$('statsTab').onclick=()=>location.assign('/stats')
 $('courseTab').onclick=()=>location.assign('/parcours')
 $('sessionTab').onclick=()=>showPage(false)
 $('resultsTab').onclick=()=>showPage(true)
 function lock(value){
   $('repeat').disabled=value
-  for(const name of ['courseTab','settings','setup','new','live','blind','resultsTab','help']) $(name).disabled=value
+  for(const name of ['courseTab','statsTab','settings','setup','new','live','blind','resultsTab','help']) $(name).disabled=value
 }
 function scene(status,message,guide,action){
   showRise(null)

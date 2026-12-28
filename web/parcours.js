@@ -5,17 +5,12 @@ function newRound(name, size, source) {
   return {
     id:crypto.randomUUID(), name, date: Date.now(), index: 0,
     holes: Array.from({length:size}, (_,i) => ({
-      par:source?.holes[i].par || null, green:source?.holes[i].green || null,
-      way:source?.holes[i].way, shots:[]
+      par:source?.holes[i%source.holes.length].par || null, green:source?.holes[i%source.holes.length].green || null,
+      way:source?.holes[i%source.holes.length].way, shots:[]
     }))
   }
 }
 const lac = {name:'Lac au Duc · Ploërmel', holes:ploermel}
-const templates = {lac9:lac, lac18:{...lac, holes:ploermel.concat(ploermel)}}
-function selectedSource() {
-  const value = $('template').value
-  return value.startsWith('copy') ? rounds[Number(value.slice(4))] : templates[value]
-}
 let rounds = [], cacheReadable = true
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
@@ -30,12 +25,13 @@ for(const card of rounds){
   card.version ??= crypto.randomUUID()
 }
 const previousView=resume.state
-let round = rounds.find(r=>r.id===previousView.id) || rounds[0] || newRound(lac.name,9,lac)
-if(round.id===previousView.id && round.holes[previousView.index])round.index=previousView.index
+const activeCard=()=>rounds.find(r=>!r.done)
+let round = rounds.find(r=>r.id===previousView.id && !r.manual) || activeCard() || newRound(lac.name,9,lac)
+if((round.id===previousView.id || (!round.version && previousView.empty)) && round.holes[previousView.index])round.index=previousView.index
 const current = () => round.holes[round.index]
 // La copie locale inclut la dernière version confirmée par le serveur.
 // Les modifications restent en attente lors d’une coupure ou sans Turso.
-let storage, syncing=false, pendingSync=false
+let storage, syncing=false, pendingSync=false, lastFetch=0
 function cacheRounds(){
   if(!cacheReadable)return
   try {
@@ -45,11 +41,12 @@ function cacheRounds(){
     $('error').textContent='Sauvegarde locale impossible. Garde cette page ouverte.'
   }
 }
-function save(){
-  round.version=crypto.randomUUID()
-  rounds=[round,...rounds.filter(r=>r.id!==round.id)]
+function save(updated=round){
+  updated.version=crypto.randomUUID()
+  rounds=[updated,...rounds.filter(r=>r.id!==updated.id)]
   cacheRounds()
   render()
+  rememberCourse()
   syncRounds()
 }
 async function syncRounds(refresh=false){
@@ -60,6 +57,7 @@ async function syncRounds(refresh=false){
       const response=await fetch('/api/parties',{cache:'no-store'})
       if(!response.ok)throw Error()
       const data=await response.json()
+      lastFetch=Date.now()
       storage=data.storage
       // Si la base vient d’être créée, importer aussi les anciennes cartes locales.
       if(storage!=='browser'){
@@ -79,17 +77,14 @@ async function syncRounds(refresh=false){
           if(local===round && local.holes[index])local.index=index
         }
       }
-      if(!rounds.includes(round) && rounds.length)round=rounds[0]
+      if(!round.version && activeCard())round=activeCard()
       cacheRounds()
       render()
     }
-    if(storage==='browser'){
-      $('sync').textContent='Sur cet appareil uniquement'
-      return
-    }
+    if(storage==='browser')return
     for(const card of rounds){
       if(card.version===card.confirmed)continue
-      $('sync').textContent='Synchronisation…'
+
       const {confirmed,...snapshot}=card
       const response=await fetch('/api/parties'+(confirmed?'?previous='+confirmed:''),{
         method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)
@@ -107,9 +102,9 @@ async function syncRounds(refresh=false){
       card.confirmed=snapshot.version
       cacheRounds()
     }
-    $('sync').textContent=storage==='turso'?'Synchronisé avec Turso':'Enregistré dans SQLite'
+    $('warning').textContent=''
   }catch{
-    $('sync').textContent='Synchronisation en attente'
+    $('warning').textContent='Connexion interrompue. Tes modifications restent sur cet appareil.'
     storage=null
   }finally{
     syncing=false
@@ -117,7 +112,7 @@ async function syncRounds(refresh=false){
   }
 }
 window.addEventListener('online',()=>syncRounds(true))
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRounds(true)})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-lastFetch>60000)syncRounds(true)})
 function button(parent, label, action) {
   const b = document.createElement('button')
   b.type = 'button'
@@ -137,73 +132,38 @@ function total(r) {
   return r.holes.reduce((sum,h) => sum + holeScore(h),0)
 }
 const strokes = n => n+' coup'+(n>1?'s':'')
-function move(i) {
-  if (!round.holes[i]) return
-  round.index = i
-  $('club').selectedIndex = 0
-  if(round.done){
-    rounds=[round,...rounds.filter(r=>r!==round)]
-    cacheRounds()
-    render()
-  }else save()
+const clubs=['Driver','Fer S','Fer 8','Fer 5']
+const clubName=name=>name==='SW'?'Fer S':name
+const dateOf=card=>new Date(card.date).toLocaleDateString('fr-FR')
+const isStats=location.pathname==='/stats'
+let card,cardIndex,ending,rememberCourse=()=>{}
+function move(i){
+  if(!round.holes[i] || round.done)return
+  round.index=i
+  render()
+  rememberCourse()
 }
-function render() {
-  const h = current()
-  $('name').textContent = round.name
-  $('scene').hidden=!!round.manual
-  $('play').classList.toggle('manual',!!round.manual)
-  $('controls').hidden=!!round.done
-  $('entryDate').hidden=!round.manual
-  $('entryDate').textContent='Partie du '+new Date(round.date).toLocaleDateString('fr-FR')
-  $('hole').textContent = 'Trou '+(round.index+1)+' / '+round.holes.length
-  $('prev').disabled = round.index === 0
-  $('next').disabled = round.index === round.holes.length-1
-  $('par').value = h.par || ''
-  $('count').textContent = strokes(holeScore(h))
-  $('shots').replaceChildren()
-  h.shots.forEach((s,i) => {
-    const row = document.createElement('div')
-    row.textContent = (i+1)+' · '+s.club+(s.distance == null?'':' · à '+s.distance+' m du green')
-    const next=h.shots[i+1]
-    if(s.point && next?.point){
-      const meters=Math.round(L.latLng(s.point).distanceTo(next.point))
-      row.textContent+=' · ≈ '+meters+' m joués'
-    }
-    if(round.manual)$('shots').append(row)
-    else $('shots').prepend(row)
-  })
-  if(round.manual){
-    const missing=holeScore(h)-h.shots.length
-    if(!h.score)$('shots').textContent='Score non renseigné'
-    else if(missing)$('shots').append(strokes(missing)+' sans détail')
-  }
-  $('green').textContent = h.green?'Modifier le green ↗':'Placer le green ↗'
-  for (const id of ['add','club','par','green']) $(id).disabled = !!round.done
-  $('holes').replaceChildren()
-  round.holes.forEach((hole,i) => {
-    const b = button('holes','',()=>move(i))
-    const label = document.createElement('small')
-    label.textContent = 'T'+(i+1)
-    b.append(label,holeScore(hole) || '–')
-    b.setAttribute('aria-current',String(i===round.index))
-    b.setAttribute('aria-label','Trou '+(i+1)+', '+strokes(holeScore(hole)))
-  })
-  const played = round.holes.filter(holeScore)
-  $('score').textContent = scoreText(round)
-  $('summary').textContent = played.length+' / '+round.holes.length+' trous renseignés'+
-    (round.done?' · Partie terminée':played.some(h=>!h.par)?' · Indique le par de chaque trou joué pour voir l’écart.':'')
-  $('finish').textContent = round.manual?'Modifier la carte':round.done?'Reprendre la partie':'Terminer la partie'
-  $('finish').disabled = !played.length
-  $('undo').hidden = !h.shots.length || round.done
+function render(){
+  if(isStats){renderStats();return}
+  const h=current()
+  $('name').textContent=round.name===lac.name?'Lac au Duc':round.name
+  $('hole').textContent='Trou '+(round.index+1)
+  $('par').textContent=h.par?'Par '+h.par:''
+  $('prev').disabled=round.done || round.index===0
+  $('next').disabled=round.done || round.index===round.holes.length-1
+  const last=h.shots.at(-1)
+  $('count').textContent=round.done?scoreText(round):strokes(holeScore(h))+(last?' · '+clubName(last.club):'')
+  $('undo').hidden=!last || round.done
+  $('quickClubs').hidden=round.done
+  $('endHole').textContent=round.done?'Nouvelle partie':'Fin du trou →'
+  if($('scorecard').open)renderCard()
+  if($('library').open)renderList()
   showGPS()
 }
-$('next').onclick = () => move(round.index+1)
-$('prev').onclick = () => move(round.index-1)
-$('par').onchange = () => { current().par = Number($('par').value)||null; save() }
 function addShot(club){
-  if(round.done)return
-  const shot={club, distance:club==='Pénalité'?null:distance(), time:Date.now()}
-  if(club!=='Pénalité' && position && Date.now()-position.timestamp<=30000){
+  if(round.done || current().shots.length>=99)return
+  const shot={club,distance:distance(),time:Date.now()}
+  if(freshPosition()){
     const {latitude,longitude,accuracy}=position.coords
     shot.point=[latitude,longitude]
     shot.accuracy=accuracy
@@ -211,48 +171,175 @@ function addShot(club){
   current().shots.push(shot)
   save()
 }
-$('add').onclick=()=>addShot($('club').value)
-for(const option of $('club').options){
-  button('quickClubs',option.value,()=>addShot(option.value))
+for(const club of clubs)button('quickClubs',club,()=>addShot(club))
+$('undo').onclick=()=>{current().shots.pop();save()}
+$('prev').onclick=()=>move(round.index-1)
+$('next').onclick=()=>move(round.index+1)
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+
+// Putts et pénalités sont des totaux. Revalider un trou ne les double pas.
+const countClub=(h,name)=>h.shots.filter(s=>s.club===name).length
+function updateEnd(){
+  const h=current()
+  const base=h.shots.length-countClub(h,'Putter')-countClub(h,'Pénalité')
+  $('endTitle').textContent='Fin du trou '+(round.index+1)
+  $('endDetails').textContent=strokes(base)+' hors putts et pénalités'
+  $('putts').textContent=ending.putts
+  $('penalties').textContent=ending.penalties
+  $('lessPutt').disabled=!ending.putts
+  $('lessPenalty').disabled=!ending.penalties
+  const n=base+ending.putts+ending.penalties
+  $('endScore').textContent=strokes(n)+(h.par?' · Par '+h.par:'')
+  $('confirmEnd').disabled=!n || n>99
+  $('confirmEnd').textContent=round.index===round.holes.length-1?'Terminer la partie':'Valider et passer au trou suivant'
 }
-$('undo').onclick = () => { current().shots.pop(); save() }
-$('finish').onclick = () => {
-  if(round.manual)return editPast(round)
-  round.done = !round.done
-  if (round.done) stopGPS()
+function endHole(saved){
+  const h=current()
+  ending=saved || {putts:countClub(h,'Putter'),penalties:countClub(h,'Pénalité')}
+  updateEnd()
+  $('ending').showModal()
+}
+for(const [id,key] of [['Putt','putts'],['Penalty','penalties']]){
+  $('less'+id).onclick=()=>{ending[key]--;updateEnd()}
+  $('more'+id).onclick=()=>{ending[key]++;updateEnd()}
+}
+$('endHole').onclick=()=>round.done?openLibrary():endHole()
+$('confirmEnd').onclick=()=>{
+  const h=current()
+  for(const [club,n] of [['Pénalité',ending.penalties],['Putter',ending.putts]]){
+    let delta=n-countClub(h,club)
+    while(delta<0){
+      h.shots.splice(h.shots.map(s=>s.club).lastIndexOf(club),1)
+      delta++
+    }
+    for(let i=0;i<delta;i++)h.shots.push({club})
+  }
+  $('ending').close()
+  if(round.index+1===round.holes.length)round.done=true
+  else round.index++
+  save()
+  if(round.done)openCard(round)
+}
+
+function measured(shot,next){
+  if(!shot.point || !next?.point || shot.club==='Putter' || shot.club==='Pénalité')return null
+  return Math.round(metresBetween(shot.point,next.point))
+}
+function renderCard(){
+  $('cardName').textContent=card.name+' · '+dateOf(card)
+  $('score').textContent=scoreText(card)
+  $('summary').textContent=card.holes.filter(holeScore).length+' / '+card.holes.length+' trous'
+  $('holes').replaceChildren()
+  card.holes.forEach((h,i)=>{
+    const b=button('holes','',()=>{
+      if(card===round && !round.done){
+        $('scorecard').close()
+        move(i)
+      }else{
+        cardIndex=i
+        renderCard()
+      }
+    })
+    const small=document.createElement('small')
+    small.textContent='T'+(i+1)
+    b.append(small,holeScore(h)||'–')
+    b.setAttribute('aria-current',String(i===cardIndex))
+    b.setAttribute('aria-label','Trou '+(i+1)+', '+strokes(holeScore(h)))
+  })
+  const h=card.holes[cardIndex]
+  $('shots').replaceChildren()
+  const title=document.createElement('b')
+  title.textContent='Trou '+(cardIndex+1)+(h.par?' · Par '+h.par:'')
+  $('shots').append(title)
+  h.shots.forEach((s,i)=>{
+    const line=document.createElement('div')
+    const m=measured(s,h.shots[i+1])
+    line.textContent=(i+1)+' · '+clubName(s.club)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
+    $('shots').append(line)
+  })
+  if(h.score>h.shots.length)$('shots').append(document.createElement('br'),strokes(h.score-h.shots.length)+' sans détail')
+  $('edit').hidden=!card.done
+  $('finish').hidden=!!card.manual
+  $('finish').disabled=card===round && !card.done && !total(card)
+  $('finish').textContent=card===round && !card.done?'Terminer la partie':'Reprendre la partie'
+}
+function openCard(r,i=r.index){
+  card=r
+  cardIndex=i
+  $('library').close()
+  renderCard()
+  $('scorecard').showModal()
+}
+$('cardButton').onclick=()=>openCard(round)
+$('finish').onclick=()=>{
+  $('scorecard').close()
+  const finish=card===round && !card.done
+  round=card
+  round.index=cardIndex
+  round.done=finish
   save()
 }
-document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
-$('rounds').onclick = () => {
+$('edit').onclick=()=>{
+  $('scorecard').close()
+  editPast(card)
+}
+function renderList(){
   $('list').replaceChildren()
-  $('template').querySelectorAll('option[value^="copy"]').forEach(option=>option.remove())
-  $('template').value = 'lac9'
-  $('courseName').value = lac.name
-  rounds.slice().sort((a,b)=>b.date-a.date).forEach(r => {
-    const i=rounds.indexOf(r)
-    const title = r.name+' · '+new Date(r.date).toLocaleDateString('fr-FR')
-    button('list', title+' · '+scoreText(r)+(r.manual?' · Carte saisie':r.done?' · Terminée':''), () => {
-      if(r.done)stopGPS()
-      round = r
-      $('library').close()
-      move(r.index)
-    })
-    $('template').add(new Option('Rejouer '+title+' · '+r.holes.length+' trous','copy'+i))
+  rounds.slice().sort((a,b)=>b.date-a.date).forEach(r=>{
+    const b=button('list',dateOf(r)+' · '+scoreText(r),()=>openCard(r))
+    const info=document.createElement('small')
+    info.textContent=r.name+' · '+r.holes.length+' trous'+(r.done?'':' · En cours')
+    b.append(info)
   })
+}
+function openLibrary(){
+  renderList()
   $('library').showModal()
 }
-$('template').onchange = () => {
-  const source = selectedSource()
-  $('courseName').value = source?.name || ''
-}
-$('create').onsubmit = e => {
+$('rounds').onclick=openLibrary
+$('create').onsubmit=e=>{
   e.preventDefault()
-  const source = selectedSource()
-  round = newRound($('courseName').value.trim(),source?.holes.length || Number($('template').value),source)
+  round=newRound(lac.name,Number($('template').value),lac)
   $('library').close()
-  $('create').reset()
-  move(0)
+  save()
 }
+
+function renderStats(){
+  const groups=new Map()
+  let n=0
+  for(const r of rounds)for(const h of r.holes)h.shots.forEach((s,i)=>{
+    const name=clubName(s.club)
+    if(name==='Pénalité')return
+    const group=groups.get(name)||{count:0,sum:0,measures:0}
+    const m=measured(s,h.shots[i+1])
+    if(m!=null){group.sum+=m;group.measures++}
+    group.count++
+    n++
+    groups.set(name,group)
+  })
+  $('statsSummary').textContent=n?strokes(n)+' avec club renseigné':'Tes coups apparaîtront ici après ta première saisie.'
+  $('clubStats').replaceChildren()
+  for(const [name,g] of [...groups].sort((a,b)=>b[1].count-a[1].count)){
+    const row=document.createElement('div')
+    row.className='row'
+    const club=document.createElement('strong')
+    club.textContent=name
+    const count=document.createElement('span')
+    count.textContent=strokes(g.count)
+    const avg=document.createElement('small')
+    if(g.measures)avg.textContent=Math.round(g.sum/g.measures)+' m de moyenne · '+g.measures+' mes.'
+    row.append(club,count,avg)
+    $('clubStats').append(row)
+  }
+}
+function statsPage(general){
+  $('analysisPanel').hidden=general
+  $('generalPanel').hidden=!general
+  $('analysis').classList.toggle('selected',!general)
+  $('general').classList.toggle('selected',general)
+}
+$('analysis').onclick=()=>statsPage(false)
+$('general').onclick=()=>statsPage(true)
 
 // Saisie différée. Le score déclaré reste indépendant des clubs connus.
 const dayString = d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -260,6 +347,10 @@ let draft, selected
 function editPast(card, saved){
   $('library').close()
   draft=saved?.draft ?? (card ? structuredClone(card) : newRound(lac.name,9,lac))
+  if(card && !saved && !draft.manual){
+    draft.holes.forEach(h=>h.score=h.shots.length||null)
+  }
+  $('pastName').textContent=draft.name
   draft.manual=true
   draft.done=true
   $('pastTitle').textContent=card?'Modifier la partie':'Partie passée'
@@ -280,7 +371,7 @@ function buildScores(){
   $('pastScores').replaceChildren()
   draft.holes.slice(0,Number($('pastSize').value)).forEach((hole,i)=>{
     const label=document.createElement('label')
-    label.textContent='T'+(i+1)+' · P'+hole.par
+    label.textContent='T'+(i+1)+(hole.par?' · P'+hole.par:'')
     const input=document.createElement('input')
     input.inputMode='numeric'
     input.type='text'
@@ -314,7 +405,7 @@ function selectPast(i){
   Array.from($('pastScores').children).forEach((el,j)=>el.classList.toggle('current',i===j))
   $('chosen').replaceChildren()
   h.shots.forEach((s,j)=>{
-    button('chosen',s.club+' ×',()=>{h.shots.splice(j,1);selectPast(i)})
+    button('chosen',clubName(s.club)+' ×',()=>{h.shots.splice(j,1);selectPast(i)})
   })
   updateTotals()
 }
@@ -323,18 +414,18 @@ $('pastSize').onchange=()=>{
   buildScores()
 }
 $('pastNext').onclick=()=>selectPast(selected+1)
-for(const option of $('club').options){
-  button('palette',option.value,()=>{
+for(const club of [...clubs,'Putter','Pénalité']){
+  button('palette',club,()=>{
     const h=draft.holes[selected]
     if(h.shots.length>=(h.score??99)){
       $('pastError').textContent='Tous les coups de ce trou sont déjà renseignés.'
       return
     }
-    h.shots.push({club:option.value})
+    h.shots.push({club})
     selectPast(selected)
   })
 }
-$('past').onclick=$('pastFromList').onclick=()=>editPast()
+$('past').onclick=()=>editPast()
 $('pastForm').onsubmit=e=>{
   e.preventDefault()
   const holes=draft.holes.slice(0,Number($('pastSize').value))
@@ -352,23 +443,38 @@ $('pastForm').onsubmit=e=>{
     $('pastError').textContent='Des données existent sur le retour. Sélectionne 18 trous pour les conserver.'
     return
   }
-  draft.date=new Date($('pastDate').value+'T12:00:00').getTime()
+  const original=rounds.find(r=>r.id===draft.id)
+  if(!original || dayString(new Date(original.date))!==$('pastDate').value){
+    draft.date=new Date($('pastDate').value+'T12:00:00').getTime()
+  }
+  // Une carte GPS dont tous les coups sont détaillés peut encore être reprise.
+  if(original && !original.manual && holes.every(h=>(h.score??0)===h.shots.length)){
+    draft.manual=false
+    holes.forEach(h=>delete h.score)
+  }
   draft.holes=holes
-  draft.index=holes.findIndex(h=>h.score)
+  draft.index=holes.findIndex(holeScore)
   $('archive').close()
-  stopGPS()
-  round=draft
-  save()
+  if(round.id===draft.id)round=draft.manual?newRound(lac.name,9,lac):draft
+  save(draft)
+  openCard(draft)
 }
 
-// Une position ancienne ne doit pas servir au coup suivant.
-let watch = null, position = null, expiry, status = 'GPS inactif'
-function distanceToGreen() {
-  if (!position || Date.now()-position.timestamp>30000 || !current().green) return null
-  return L.latLng(position.coords.latitude,position.coords.longitude).distanceTo(current().green)
+// Distance orthodromique en mètres. Aucun moteur de carte à télécharger.
+function metresBetween(a,b){
+  const rad=Math.PI/180
+  const d=Math.sin((a[0]-b[0])*rad/2)**2+
+    Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((a[1]-b[1])*rad/2)**2
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,d)))
 }
-function distance() {
-  const d = distanceToGreen()
+let watch=null, position=null, expiry, retry, gpsMessage='Recherche GPS…'
+const freshPosition=()=>position && Date.now()-position.timestamp<=15000
+function distanceToGreen(){
+  if(!freshPosition() || !current().green)return null
+  return metresBetween([position.coords.latitude,position.coords.longitude],current().green)
+}
+function distance(){
+  const d=distanceToGreen()
   return d==null?null:Math.round(d)
 }
 // Intersections du contour avec la droite joueur-centre, en coordonnées
@@ -392,179 +498,78 @@ function edges(outline, center, meters) {
 function mappedGreen() {
   return ploermel.find(h=>h.way===current().way)
 }
-function showGPS() {
-  const meters = distanceToGreen()
-  const mapped = mappedGreen()
-  const range = mapped && meters!=null ? edges(mapped.outline,mapped.green,meters) : null
-  $('targetLabel').textContent = mapped?'Centre du green':'Distance au green'
-  $('edges').hidden = !range
-  if (range) {
-    $('front').textContent = range[0]+' m'
-    $('back').textContent = range[1]+' m'
-  }
-  $('meters').textContent = meters==null?'—':Math.round(meters)
-  $('gpsLabel').textContent = watch===null?'Activer le GPS':'Arrêter le GPS'
-  $('gpsStatus').textContent = position
-    ? 'GPS ± '+Math.ceil(position.coords.accuracy)+' m'+(current().green?'':' · Green à placer') : status
+function showGPS(){
+  const meters=distanceToGreen()
+  const mapped=mappedGreen()
+  const range=mapped && meters!=null && meters<3000 ? edges(mapped.outline,mapped.green,meters) : null
+  $('meters').textContent=meters==null?'—':meters>=10000?(meters/1000).toFixed(1).replace('.',','):Math.round(meters)
+  $('meters').nextElementSibling.textContent=meters>=10000?'km':'m'
+  $('meters').parentElement.classList.toggle('long',meters>=1000)
+  $('front').textContent=range?range[0]+' m':'—'
+  $('back').textContent=range?range[1]+' m':'—'
+  $('gpsStatus').textContent=!current().green?'Green indisponible':freshPosition()?'GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
 }
-function stopGPS(message='GPS inactif') {
-  if (watch!==null) navigator.geolocation.clearWatch(watch)
-  watch = position = null
+function pauseGPS(){
   clearTimeout(expiry)
-  status = message
-  if (userDot) userDot.remove()
+  clearTimeout(retry)
+  if(watch!==null)navigator.geolocation.clearWatch(watch)
+  watch=position=null
+  gpsMessage='Recherche GPS…'
   showGPS()
 }
-function startGPS() {
-  if (!navigator.geolocation) return stopGPS('GPS indisponible. Vérifie la connexion HTTPS.')
-  status = 'Recherche du signal GPS…'
-  const id = navigator.geolocation.watchPosition(fix => {
-    if (watch!==id) return
-    position = fix
+function startGPS(){
+  if(document.hidden || watch!==null || isStats)return
+  if(!navigator.geolocation){gpsMessage='GPS indisponible';showGPS();return}
+  const id=navigator.geolocation.watchPosition(fix=>{
+    if(watch!==id)return
+    position=fix
     clearTimeout(expiry)
-    // Certains téléphones ne publient aucun changement à l’arrêt.
-    expiry = setTimeout(()=>{
-      stopGPS()
-      startGPS()
-    },30000)
+    expiry=setTimeout(()=>{pauseGPS();startGPS()},Math.max(1000,15000-(Date.now()-fix.timestamp)))
     showGPS()
-    if ($('target').open) updateDot()
-  },err => {
-    if (watch!==id) return
-    stopGPS(err.code===1?'GPS refusé. Autorise la localisation dans ton navigateur.':'Position indisponible. Réessaie dehors.')
-    rememberCourse()
-    if ($('target').open) $('mapStatus').textContent = status
-  },{enableHighAccuracy:true,maximumAge:0,timeout:20000})
-  watch = id
-  showGPS()
+  },err=>{
+    if(watch!==id)return
+    pauseGPS()
+    gpsMessage=err.code===1?'Autorise la localisation dans Safari':'Signal GPS indisponible'
+    if(err.code!==1)retry=setTimeout(startGPS,5000)
+    showGPS()
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:12000})
+  watch=id
 }
-$('gps').onclick = () => watch===null?startGPS():stopGPS()
-// Reprendre une position fraîche au réveil, sans compter de coup.
-let resumeGPS=false
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){
-    resumeGPS=watch!==null
-    if(resumeGPS)stopGPS()
-  }else if(resumeGPS && !round.done && watch===null){
-    resumeGPS=false
-    startGPS()
-  }
-})
-window.addEventListener('pagehide',()=>stopGPS())
+document.addEventListener('visibilitychange',()=>document.hidden?pauseGPS():startGPS())
+window.addEventListener('pagehide',pauseGPS)
+window.addEventListener('pageshow',startGPS)
 
-let map, pin, userDot, centerOnFix, boundary
-function updateDot() {
-  if (!position) return
-  const point = [position.coords.latitude,position.coords.longitude]
-  userDot.setLatLng(point).addTo(map)
-  if (centerOnFix) {
-    map.setView(point,16)
-    centerOnFix = false
-    $('mapStatus').textContent = ''
-  }
-}
-function mark(point) {
-  pin.setLatLng(point).addTo(map)
-  $('lat').value = point.lat.toFixed(7)
-  $('lng').value = point.lng.toFixed(7)
-  centerOnFix = false
-}
-$('green').onclick = () => {
-  $('targetTitle').textContent = 'Green · Trou '+(round.index+1)
-  $('target').showModal()
-  $('coordinates').reset()
-  $('mapStatus').textContent = ''
-  if (!map) {
-    map = L.map('map',{worldCopyJump:true})
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
-      maxNativeZoom:19,maxZoom:21,attribution:'Images © Esri, Maxar, Earthstar Geographics et contributeurs'
-    }).on('tileerror',()=> $('mapStatus').textContent='Image indisponible. Vérifie Internet ou saisis les coordonnées.').addTo(map)
-    pin = L.circleMarker([0,0],{radius:9,color:'#fff',fillColor:'#f34d2c',fillOpacity:1})
-    userDot = L.circleMarker([0,0],{radius:7,color:'#fff',fillColor:'#1474ec',fillOpacity:1})
-    map.on('click',e=>{mark(e.latlng.wrap());rememberCourse()})
-    map.on('moveend',()=>{if($('target').open)rememberCourse()})
-    map.on('dragstart',()=>centerOnFix=false)
-    $('coordinates').onchange = () => {
-      const lat = $('lat').valueAsNumber, lng = $('lng').valueAsNumber
-      pin.remove()
-      if (Number.isFinite(lat) && Number.isFinite(lng) && $('coordinates').checkValidity()) {
-        pin.setLatLng([lat,lng]).addTo(map)
-        map.setView([lat,lng],17)
-        centerOnFix = false
-      }
-    }
-  }
-  map.invalidateSize()
-  pin.remove()
-  boundary?.remove()
-  const mapped = mappedGreen()
-  if (mapped) boundary = L.polygon(mapped.outline,{color:'#d4fc78',weight:2,interactive:false}).addTo(map)
-  const green = current().green
-  const previous = round.holes[round.index-1]?.green
-  centerOnFix = !green && !previous
-  map.setView(green || previous || [20,0],green?18:previous?16:2,{animate:false})
-  if (green) mark(L.latLng(green))
-  updateDot()
-}
-$('locate').onclick = () => {
-  centerOnFix = true
-  if (watch===null) startGPS()
-  if (position) updateDot()
-  else $('mapStatus').textContent = status
-}
-$('coordinates').onsubmit = e => {
-  e.preventDefault()
-  const point = [$('lat').valueAsNumber,$('lng').valueAsNumber]
-  if (current().green?.some((v,i)=>v!==point[i])) delete current().way
-  current().green = point
-  $('target').close()
-  save()
-}
-let rememberCourse=()=>{}
 function courseView(){
-  const view={id:round.id,index:round.index,club:$('club').value,
-    selection:$('selection').open,gps:watch!==null || resumeGPS}
+  const view={id:round.id,index:round.index,empty:!round.version}
   if($('archive').open){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
       editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}
-  }else if($('library').open){
-    view.create={name:$('courseName').value,template:$('template').value,source:selectedSource()?.id}
-  }else if($('target').open && map?.getZoom()!=null){
-    view.target={lat:$('lat').value,lng:$('lng').value,center:map.getCenter(),zoom:map.getZoom()}
-  }
+  }else if($('library').open)view.size=$('template').value
+  else if($('scorecard').open)view.card={id:card.id,index:cardIndex}
+  else if($('ending').open)view.ending=ending
   return view
 }
 function restoreCourse(view){
-  const same=round.id===view.id || !rounds.length
-  if(same){
-    $('selection').open=!!view.selection
-    if(view.club)$('club').value=view.club
-  }
   if(view.dialog==='archive' && view.editor){
     editPast(view.editor.editing?view.editor.draft:null,view.editor)
-  }else if(view.dialog==='library' && view.create){
-    $('rounds').click()
-    const {template,name,source}=view.create
-    const index=rounds.findIndex(r=>r.id===source)
-    $('template').value=source ? (index<0?'lac9':'copy'+index) : template
-    $('courseName').value=name
-  }else if(same && view.dialog==='target' && view.target && !round.done){
-    $('green').click()
-    const {lat,lng,center,zoom}=view.target
-    centerOnFix=false
-    pin.remove()
-    $('lat').value=lat
-    $('lng').value=lng
-    if(lat && lng && $('coordinates').checkValidity())pin.setLatLng([Number(lat),Number(lng)]).addTo(map)
-    map.setView(center,zoom,{animate:false})
-  }
-  if(same && view.gps && !round.done){
-    if(document.hidden)resumeGPS=true
-    else startGPS()
-  }
+  }else if(view.dialog==='library'){
+    $('template').value=view.size==='18'?'18':'9'
+    openLibrary()
+  }else if(view.dialog==='scorecard' && view.card){
+    const r=rounds.find(r=>r.id===view.card.id)||round
+    openCard(r,r.holes[view.card.index]?view.card.index:r.index)
+  }else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
 }
+$('play').hidden=isStats
+$('stats').hidden=!isStats
+const selectedTab=$(isStats?'statsTab':'courseTab')
+selectedTab.classList.add('selected')
+selectedTab.setAttribute('aria-current','page')
+if(isStats){
+  document.title='Golfin · Stats'
+  statsPage(!!previousView.general)
+}else startGPS()
 render()
-restoreCourse(previousView)
-rememberCourse=resume.track(courseView)
+if(!isStats)restoreCourse(previousView)
+rememberCourse=resume.track(isStats?()=>({general:$('analysisPanel').hidden}):courseView)
 syncRounds(true)
-$('offline').textContent = 'En cas de coupure, garde cette page ouverte. La vue satellite et la reconnexion nécessitent Internet.'

@@ -1,16 +1,24 @@
 // L'écran est propre au navigateur. Les cartes synchronisées peuvent évoluer
 // sur un autre appareil sans déplacer l'utilisateur pendant sa lecture.
 const resume = (() => {
-  const section = location.pathname === '/parcours' ? 'course' : 'training'
+  if(document.body.dataset.screen==='stats')history.replaceState(null,'','/stats')
+  const section = location.pathname==='/stats' ? 'stats' :
+    document.body.dataset.screen==='course' ? 'course' : 'training'
+  function markSection(){
+    localStorage.setItem('golfin.last',section)
+    document.cookie='golfin_view='+section+'; Path=/; Max-Age=7776000; SameSite=Lax; Secure'
+  }
   const key = 'golfin.screen.' + section
   let state = {}
   let redirect = false
   try {
-    redirect = location.pathname === '/' && !location.hash &&
-      localStorage.getItem('golfin.last') === 'course'
-    if (redirect) location.replace('/parcours')
-    else {
-      localStorage.setItem('golfin.last', section)
+    const last=localStorage.getItem('golfin.last')
+    redirect = location.pathname==='/' && !location.hash && section==='training' &&
+      ['course','stats'].includes(last)
+    if(redirect)location.replace(last==='stats'?'/stats':'/parcours')
+    else{
+      if(location.pathname==='/' && section==='course')history.replaceState(null,'','/parcours')
+      markSection()
       state = JSON.parse(localStorage.getItem(key)) || {}
     }
   } catch { /* L'application reste utilisable sans état de reprise. */ }
@@ -23,7 +31,7 @@ const resume = (() => {
       const view = {...snapshot(), y:scrollY, dialog:dialog?.id, top:dialog?.scrollTop}
       try {
         localStorage.setItem(key, JSON.stringify(view))
-        localStorage.setItem('golfin.last', section)
+        if(localStorage.getItem('golfin.last')!==section)markSection()
       } catch {
         document.getElementById('error').textContent = 'Reprise indisponible. Vérifie le stockage du navigateur.'
       }
@@ -42,7 +50,7 @@ const resume = (() => {
     window.addEventListener('focus', save)
     document.addEventListener('visibilitychange', save)
     const dialog = document.querySelector('dialog[open]')
-    window.scrollTo(0, state.y || 0)
+    window.scrollTo(0, section==='course'?0:state.y || 0)
     if (dialog && dialog.id === state.dialog) dialog.scrollTop = state.top || 0
     save()
     return save

@@ -4,14 +4,13 @@ import json
 import os
 import wave
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
-import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from scipy.signal import butter, sosfilt
 
 from access import install_access
 from parties import router as parties_router
@@ -32,6 +31,10 @@ DETECTOR_VERSION = 4
 
 
 def detect(raw):
+    # Le télémètre ne doit pas attendre le chargement du traitement audio.
+    import numpy as np
+    from scipy.signal import butter, sosfilt
+
     try:
         with wave.open(io.BytesIO(raw)) as audio:
             sr = audio.getframerate()
@@ -92,15 +95,36 @@ def detect(raw):
     return dict(metrics, rise=round(rise, 4), prediction='ground' if rise >= THRESHOLD else 'ball')
 
 
+@lru_cache(maxsize=1)
+def course_html():
+    # Une seule requête authentifiée pour lancer le télémètre.
+    web = Path("web")
+    html = (web/"parcours.html").read_text()
+    for name in ("style.css?v=9", "parcours.css"):
+        css = (web/name.split("?")[0]).read_text()
+        html = html.replace(f'<link rel="stylesheet" href="/static/{name}">', f"<style>{css}</style>")
+    for name in ("resume", "ploermel", "parcours", "session"):
+        js = (web/f"{name}.js").read_text()
+        html = html.replace(f'<script src="/static/{name}.js"></script>', f"<script>{js}</script>")
+    return html
+
+
 @app.get("/")
 @app.get("/validation")
-def home():
+def home(request: Request):
+    if request.url.path == "/":
+        section = request.cookies.get("golfin_view")
+        if section == "course":
+            return course()
+        if section == "stats":
+            return HTMLResponse(course_html().replace('data-screen="course"', 'data-screen="stats"'))
     return FileResponse("web/index.html", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/stats")
 @app.get("/parcours")
 def course():
-    return FileResponse("web/parcours.html", headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(course_html())
 
 
 @app.get("/parcours-sw.js")
