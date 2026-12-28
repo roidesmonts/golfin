@@ -101,14 +101,6 @@ function setupDriver(previous){
     age.value=ages.includes(Number(value))?value:'40'
     refresh()
   }
-  function topic(driver){
-    panel.hidden=!driver
-    $('putting').hidden=driver
-    $('showPutting').setAttribute('aria-pressed',String(!driver))
-    $('showDriver').setAttribute('aria-pressed',String(driver))
-  }
-  $('showPutting').onclick=()=>topic(false)
-  $('showDriver').onclick=()=>topic(true)
   $('driverMethod').href=pdf+5
   group.value=previous.group==='women'?'women':'men'
   group.onchange=()=>setAges(age.value)
@@ -116,5 +108,4 @@ function setupDriver(previous){
   populate('troubleRates',i=>trouble[i].map(n=>[decimal(n)+' %',n/46]))
   panel.dataset.selected=previous.driverIndex??''
   setAges(previous.age)
-  topic(!!previous.driver)
 }

@@ -653,6 +653,18 @@ function restoreCourse(view){
   }else if(view.dialog==='incidentDialog')openIncident()
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
 }
+function setupTopics(previous){
+  const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons'}
+  function select(topic){
+    $('generalPanel').dataset.topic=topic
+    for(const [name,id] of Object.entries(topics)){
+      $(name).hidden=name!==topic
+      $(id).setAttribute('aria-pressed',String(name===topic))
+    }
+  }
+  for(const [name,id] of Object.entries(topics))$(id).onclick=()=>select(name)
+  select(Object.hasOwn(topics,previous.topic)?previous.topic:previous.driver?'driver':'putting')
+}
 $('play').hidden=isStats
 $('stats').hidden=!isStats
 const selectedTab=$(isStats?'statsTab':'courseTab')
@@ -662,13 +674,16 @@ if(isStats){
   document.title='Golfin · Stats'
   renderBenchmarks(previousView.handicap)
   setupDriver(previousView)
+  setupIrons(previousView)
+  setupTopics(previousView)
   statsPage(!!previousView.general)
 }else startGPS()
 render()
 if(!isStats)restoreCourse(previousView)
 function statsView(){
   return {general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap,
-    driver:!$('driver').hidden,age:$('driverAge').value,group:$('driverGroup').value,
+    topic:$('generalPanel').dataset.topic,ironIndex:$('irons').dataset.selected,
+    ironRange:$('ironRange').value,age:$('driverAge').value,group:$('driverGroup').value,
     driverIndex:$('driver').dataset.selected}
 }
 rememberCourse=resume.track(isStats?statsView:courseView)

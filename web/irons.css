@@ -1,0 +1,11 @@
+#ironIndices{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#ironIndices button{border:1px solid var(--line);border-radius:12px;background:white;height:44px}
+#ironIndices button[aria-pressed=true]{background:var(--forest);color:var(--lime)}
+#irons table{font-size:clamp(12px,3.6vw,15px)}
+#irons thead th{height:40px}
+#irons #ironDistances th:first-child{width:20%}
+#irons #ironDistances th:last-child{width:44%}
+#irons #approachRates th:first-child{width:40%}
+#irons #ironGap{font-weight:600;color:var(--ink);margin-top:14px}
+#approachData label{margin:10px 0;gap:4px}
+#ironRange{font-size:16px;padding:10px 4px;border-radius:12px}

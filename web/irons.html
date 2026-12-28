@@ -1,0 +1,41 @@
+<div class="benchHead">
+  <h2>Repères aux fers</h2>
+  <p>Choisis un index pour consulter les deux tableaux.</p>
+</div>
+<div id="ironIndices" role="group" aria-label="Index de référence"></div>
+<article class="card">
+  <h3 id="ironTitle">Distance par fer</h3>
+  <p>Joueurs masculins · Shot Scope écarte les coups atypiquement courts ou longs pour estimer la distance d’une bonne frappe.</p>
+  <table id="ironDistances" aria-labelledby="ironTitle">
+    <thead><tr><th scope="col">Fer</th><th scope="col">Distance</th><th scope="col">Écart au suivant</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="ironGap"></p>
+  <footer>
+    <a target="_blank" rel="noopener noreferrer" href="https://mygolfspy.com/news-opinion/instruction/how-far-should-you-hit-each-iron-complete-iron-distance-chart-for-every-handicap/">Tableaux MyGolfSpy ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://v3support.shotscope.com/hc/en-us/articles/12122742544529-What-is-the-P-AVG-Performance-Average-Distance">Méthode Shot Scope ↗</a>
+  </footer>
+</article>
+<article class="card">
+  <h3 id="approachTitle">Chances de toucher le green</h3>
+  <p>Approches tous clubs confondus. Lou Stagner compare les coups joués depuis le fairway et le rough, à distance et index identiques.</p>
+  <div id="approachData">
+    <label class="row">Distance de départ<select id="ironRange">
+      <option value="0">45,7–91,4 m</option>
+      <option value="10">92,4–137,2 m</option>
+      <option value="20">138,1–182,9 m</option>
+      <option value="30">183,8–205,7 m</option>
+    </select></label>
+    <table id="approachRates" aria-labelledby="approachTitle">
+      <thead><tr><th scope="col">Distance (m)</th><th scope="col">Fairway</th><th scope="col">Rough</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <small>Les bornes d’origine en yards sont arrondies au dixième de mètre.</small>
+  </div>
+  <p id="noApproach" hidden>Les tableaux de Lou Stagner s’arrêtent à l’index 20. Choisis un index de 0 à 20 pour les consulter.</p>
+  <footer>
+    <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/how-often-should-you-hit-the-green">Lou Stagner · nº 23 ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/3587789a-bf33-4543-ba71-ad8e9fd149d2/023_1.png">Fairway ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/04358871-4892-4de4-b8ed-f87122ded0d6/023_2.png">Rough ↗</a>
+  </footer>
+</article>
