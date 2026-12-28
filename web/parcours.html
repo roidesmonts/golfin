@@ -55,7 +55,13 @@
 <p>Seuls les trous avec une distance au premier putt renseignée sont inclus.</p>
 <div id="puttingStats"></div>
 </section>
-<section id="generalPanel" hidden><!-- putting --></section>
+<section id="generalPanel" hidden>
+<div class="topics" role="group" aria-label="Statistiques par thème">
+<button id="showPutting">Putting</button><button id="showDriver">Driver</button>
+</div>
+<section id="putting"><!-- putting --></section>
+<section id="driver" hidden><!-- driver --></section>
+</section>
 </section>
 </main>
 <dialog id="library">

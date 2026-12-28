@@ -5,7 +5,7 @@ function renderBenchmarks(previous){
   const panel=document.getElementById('generalPanel')
   function highlight(index){
     panel.dataset.handicap=index
-    for(const cell of panel.querySelectorAll('[data-index]')){
+    for(const cell of panel.querySelectorAll('#putting [data-index]')){
       const active=cell.dataset.index===index
       cell.classList.toggle('highlight',active)
       cell.querySelector('button')?.setAttribute('aria-pressed',String(active))

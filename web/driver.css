@@ -1,0 +1,16 @@
+.topics{display:flex;padding:4px;background:#e5ebe3;border-radius:16px;margin-top:18px}
+.topics button{flex:1;min-height:42px;border-radius:12px}
+.topics button[aria-pressed=true]{background:var(--forest);color:white}
+.driverFilters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 2px 16px}
+.driverFilters label{margin:0;color:var(--muted);font-size:13px}
+.driverFilters select{display:block;width:100%;margin-top:4px;padding:10px 6px;font-size:16px;border-radius:12px}
+#driver .scope{display:block;color:#80501a;font-size:13px;margin:6px 5px}
+#driver thead th{height:38px}
+#driver tbody th{padding:0}
+#driver tbody button{min-height:44px;width:100%;font-size:inherit}
+#driver tbody tr{cursor:pointer}
+#driver #troubleRates td{background:rgba(239,139,49,calc(.04 + .45 * var(--intensity)))}
+#driver .marked th{background:var(--lime)}
+#driver .marked td{box-shadow:inset 0 0 0 2px var(--forest);font-weight:bold}
+#driver #troubleRates th:nth-child(3){width:28%}
+#driver #driveRates{font-size:clamp(13px,3.8vw,15px)}

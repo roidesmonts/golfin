@@ -661,9 +661,15 @@ selectedTab.setAttribute('aria-current','page')
 if(isStats){
   document.title='Golfin · Stats'
   renderBenchmarks(previousView.handicap)
+  setupDriver(previousView)
   statsPage(!!previousView.general)
 }else startGPS()
 render()
 if(!isStats)restoreCourse(previousView)
-rememberCourse=resume.track(isStats?()=>({general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap}):courseView)
+function statsView(){
+  return {general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap,
+    driver:!$('driver').hidden,age:$('driverAge').value,group:$('driverGroup').value,
+    driverIndex:$('driver').dataset.selected}
+}
+rememberCourse=resume.track(isStats?statsView:courseView)
 syncRounds(true)
