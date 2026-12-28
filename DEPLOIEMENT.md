@@ -21,7 +21,7 @@ Un seul projet FastAPI sert l’entraînement sur `/`, les résultats, le parcou
 
 ## Vérification locale
 
-Avec les dépendances Python de `requirements.txt`, exporter des valeurs de test pour les deux secrets et lancer `VERCEL=1 uvicorn main:app --port 8181`. Dans un deuxième terminal avec le même `GOLFIN_PASSWORD` de test, Playwright et Chromium installés, exécuter `node --test test_access.cjs test_parcours.cjs test_vercel.cjs`. Les tests simulent le GPS et un impact au micro. Exécuter également `python -m unittest test_contact` pour le détecteur.
+Avec les dépendances Python de `requirements.txt`, exporter des valeurs de test pour les deux secrets et lancer `VERCEL=1 uvicorn main:app --port 8181`. Dans un deuxième terminal avec le même `GOLFIN_PASSWORD` de test, Playwright et Chromium installés, exécuter `node --test test_access.cjs test_parcours.cjs test_vercel.cjs test_resume.cjs`. Les tests simulent le GPS et un impact au micro. Exécuter également `python -m unittest test_contact` pour le détecteur.
 
 ## Activer Turso pour les parties
 
@@ -33,3 +33,9 @@ Avec les dépendances Python de `requirements.txt`, exporter des valeurs de test
 Sans ces deux variables sur Vercel, les cartes restent dans le navigateur. Les cartes locales sont envoyées à la première connexion à Turso, y compris les positions GPS associées aux coups. Les enregistrements audio restent dans le navigateur. Les écritures en attente reprennent à la reconnexion, à la réouverture de Parcours ou à la modification suivante. Si une même carte est modifiée simultanément sur deux appareils, la seconde version est conservée avec la mention « (copie) ». Vérifier les deux cartes avant de poursuivre.
 
 Lors d’un lancement local sans Turso, SQLite utilise `recordings/parties.sqlite3`. Pour tester la synchronisation, utiliser une base temporaire vide avec `GOLFIN_DB` et démarrer un serveur local sans `VERCEL` sur le port 8182. Lancer `node --test test_parties.cjs` avec le même mot de passe de test. Ne jamais utiliser une base de production pour ce test.
+
+## Reprise après interruption
+
+Ouvrir la racine du site sur le même navigateur pour retrouver la dernière section après authentification. Les liens directs `/parcours` et `/validation` ouvrent les sections correspondantes. Le trou affiché, les fenêtres, les brouillons et les préférences de reprise restent propres à l'appareil. Une carte passée est synchronisée uniquement après validation. Fermer explicitement sa fenêtre abandonne le brouillon.
+
+Après une interruption, Golfin redemande une position fraîche si le GPS était actif. Le micro ne repart jamais seul. En mode Vercel, une prise déjà captée reste temporairement dans IndexedDB jusqu'à sa validation ou son abandon. Un enregistrement interrompu avant la fin de la capture ne peut pas être récupéré.

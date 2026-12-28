@@ -29,7 +29,7 @@ const el = (tag,text,parent) => {
   parent.append(node)
   return node
 }
-let id,rows=[],mode='blind',job,pending,rate,url,busy=false
+let lastVerdict, id,rows=[],mode='blind',job,pending,rate,url,busy=false
 const sessions=JSON.parse(localStorage.getItem('contact.sessions')||'{}')
 const endpoint=()=>'/api/'+id
 let database
@@ -61,6 +61,7 @@ function storeTake(session,row,file){
     tx.onabort=()=>reject(tx.error)
     tx.objectStore('results').put({...row,session})
     tx.objectStore('sounds').put(file,row.id)
+    tx.objectStore('sounds').delete('pending:'+session)
   })
 }
 function attachPlayback(details,audio,take){
@@ -110,6 +111,8 @@ async function load(key){
     showPage(false)
     idle()
     render()
+    if(!rememberTraining)await resumeTraining()
+    else rememberTraining()
   } catch {
     $('error').textContent='Séance inaccessible. Vérifie la connexion et le stockage du navigateur.'
   }
@@ -167,6 +170,7 @@ function render(){
   if(!rows.length) el('div','Tes frappes apparaîtront ici.',$('history')).className='empty'
   rows.slice().reverse().forEach((r,i)=>{
     const d=el('details','',$('history'))
+    d.dataset.take=r.id
     const s=el('summary','',d)
     s.className='row'
     el('b','#'+(rows.length-i)+'  ·  '+outcomes[verdict(r)],s)
@@ -264,6 +268,7 @@ function release(){
   $('meter').hidden=true
 }
 function idle(){
+  lastVerdict=null
   $('answers').hidden=false
   $('review').querySelector('h3').textContent='Quel contact as-tu observé ?'
   $('review').querySelector('p').textContent='Balle seule = aucun contact du club avec le tapis. En cas de doute, choisis « Incertain ».'
@@ -335,9 +340,8 @@ function arm(current){
         if(mode!=='live'||!$('repeat').checked)release()
         pending={file:wav(data),take:crypto.randomUUID(),settings:current.settings}
         if(mode==='live')return submit('unverified')
-        scene('Micro coupé','Coup capté','Vérifie la trace sur le tapis.','')
-        $('review').hidden=false
-        $('audio').src=url=URL.createObjectURL(pending.file)
+        cachePending()
+        showReview()
         $('review').scrollIntoView({block:'nearest'})
       }else{
         if(data.ready&&!ready){
@@ -366,7 +370,7 @@ function cue(ctx,prediction){
   }
 }
 $('action').onclick=listen
-$('discard').onclick=idle
+$('discard').onclick=()=>{idle();cachePending()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&job){
   if(busy)release()
   else fail('Capture interrompue. Garde cette page visible.')
@@ -378,6 +382,7 @@ async function submit(label){
   if(busy||!pending)return
   busy=true
   pending.label=label
+  cachePending()
   $('review').hidden=true
   $('audio').pause()
   $('error').textContent=''
@@ -400,13 +405,8 @@ async function submit(label){
     pending=null
     if(!job)idle()
     render()
-    const guidance={
-      ball_only:'Les aigus retombent vite.',
-      uncertain:'Pas de gratte détectée. Contact avec le tapis non confirmé.'
-    }
-    const text=r.reason||(r.hf_ms!=null?persistence(r):guidance[verdict(r)]||'Montée des aigus · seuil de gratte à 0,40 ms')
-    scene(job?'Reprise dans 4 s':'Verdict expérimental',outcomes[verdict(r)],text,job?'Arrêter':'Frappe suivante')
-    showRise(r)
+    displayVerdict(r)
+    rememberTraining?.()
     if(job){
       job.last=r
       const current=job
@@ -424,6 +424,16 @@ async function submit(label){
     $('review').querySelector('h3').textContent='Prise non confirmée'
     $('review').querySelector('p').textContent='Réessaie ou écarte cette prise.'
   }finally{clearTimeout(timer)}
+}
+function displayVerdict(r){
+  lastVerdict=r.id
+  const guidance={
+    ball_only:'Les aigus retombent vite.',
+    uncertain:'Pas de gratte détectée. Contact avec le tapis non confirmé.'
+  }
+  const text=r.reason||(r.hf_ms!=null?persistence(r):guidance[verdict(r)]||'Montée des aigus · seuil de gratte à 0,40 ms')
+  scene(job?'Reprise dans 4 s':'Verdict expérimental',outcomes[verdict(r)],text,job?'Arrêter':'Frappe suivante')
+  showRise(r)
 }
 function openModal(tips=false,fresh=false){
   $('tips').hidden=!tips
@@ -463,5 +473,67 @@ $('config').onsubmit=e=>{
   $('modal').close()
   if(fresh){idle();render();showPage(false)}
 }
+let rememberTraining
+function trainingView(){
+  const view={id,mode,lastVerdict,results:!$('results').hidden,repeat:$('repeat').checked,
+    expanded:Array.from(document.querySelectorAll('#history details[open]'),el=>el.dataset.take)}
+  if($('modal').open){
+    view.config={tips:!$('tips').hidden,fresh:$('config').dataset.fresh==='yes',
+      club:$('club').value,distance:$('distance').value}
+  }
+  return view
+}
+function showReview(){
+  lock(true)
+  scene('Micro coupé','Coup capté','Vérifie la trace sur le tapis.','')
+  $('review').hidden=false
+  $('audio').src=url=URL.createObjectURL(pending.file)
+}
+function cachePending(){
+  if(!database)return
+  const tx=database.transaction('sounds','readwrite')
+  tx.onabort=()=>$('error').textContent='Cette prise en attente ne pourra pas être récupérée après fermeture.'
+  const store=tx.objectStore('sounds')
+  if(pending)store.put(pending,'pending:'+id)
+  else store.delete('pending:'+id)
+}
+async function resumeTraining(){
+  const view=resume.state
+  if(view.id===id){
+    if(view.mode==='live')$('live').click()
+    $('repeat').checked=!!view.repeat
+    showPage(!!view.results)
+    const previous=rows.find(r=>r.id===view.lastVerdict)
+    if(previous)displayVerdict(previous)
+    for(const entry of document.querySelectorAll('#history details')){
+      entry.open=!!view.expanded?.includes(entry.dataset.take)
+    }
+  }
+  if(database){
+    const saved=await new Promise((resolve,reject)=>{
+      const req=database.transaction('sounds').objectStore('sounds').get('pending:'+id)
+      req.onsuccess=()=>resolve(req.result)
+      req.onerror=()=>reject(req.error)
+    })
+    if(saved){
+      pending=saved
+      showPage(false)
+      showReview()
+      if(saved.label){
+        $('answers').hidden=true
+        scene('Prise en attente','Analyse interrompue','Réessaie ou écarte cette prise.','Réessayer')
+      }
+    }
+  }
+  if(!pending && view.id===id && view.dialog==='modal' && view.config){
+    const config=view.config
+    openModal(config.tips,config.fresh)
+    if(!$('club').disabled){
+      $('club').value=config.club
+      $('distance').value=config.distance
+    }
+  }
+  rememberTraining=resume.track(trainingView)
+}
 const hash=location.hash.slice(1)
-load(/^[a-f0-9-]{36}$/.test(hash)?hash:localStorage.getItem('contact.current')||crypto.randomUUID())
+if(!resume.redirect)load(/^[a-f0-9-]{36}$/.test(hash)?hash:localStorage.getItem('contact.current')||crypto.randomUUID())

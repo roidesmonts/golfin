@@ -29,6 +29,9 @@ test('Impact simulé, analyse FastAPI, sauvegarde navigateur et réécoute',asyn
     await page.waitForSelector('#resultsTab')
     await page.click('#action')
     await page.waitForSelector('#review')
+    await page.reload()
+    await page.waitForSelector('#review')
+    assert.ok(await page.locator('#audio').getAttribute('src'))
     const result=page.waitForResponse(r=>r.request().method()==='POST')
     await page.locator('#answers button').first().click()
     const response=await result
@@ -39,6 +42,7 @@ test('Impact simulé, analyse FastAPI, sauvegarde navigateur et réécoute',asyn
     const wav=await page.request.get(response.url()+'.wav')
     assert.equal(wav.status(),404)
     await page.reload()
+    await page.waitForSelector('#status:text("Verdict expérimental")')
     await page.click('#resultsTab')
     await page.click('#history summary')
     await page.waitForSelector('#history audio[src^="blob:"]')

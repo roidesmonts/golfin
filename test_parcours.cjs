@@ -82,7 +82,7 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     assert.equal(await text('score'),'1 coup · -3')
     await click('rounds')
     await page.click('#create button')
-    await click('gps')
+    assert.equal(await text('gpsLabel'),'Arrêter le GPS')
     await page.waitForSelector('#edges')
     assert.equal(await text('hole'),'Trou 1 / 9')
   } finally {

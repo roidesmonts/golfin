@@ -33,7 +33,7 @@ test('Connexion privée, persistance, refus API et déconnexion',async()=>{
     await page.click('#courseTab')
     await page.waitForSelector('#gps')
     const tab=await context.newPage()
-    await tab.goto('/')
+    await tab.goto('/validation')
     await tab.waitForSelector('#resultsTab')
     await page.click('#rounds')
     await page.click('.logout button')

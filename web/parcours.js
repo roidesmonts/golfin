@@ -29,7 +29,9 @@ for(const card of rounds){
   card.id ??= crypto.randomUUID()
   card.version ??= crypto.randomUUID()
 }
-let round = rounds[0] || newRound(lac.name,9,lac)
+const previousView=resume.state
+let round = rounds.find(r=>r.id===previousView.id) || rounds[0] || newRound(lac.name,9,lac)
+if(round.id===previousView.id && round.holes[previousView.index])round.index=previousView.index
 const current = () => round.holes[round.index]
 // La copie locale inclut la dernière version confirmée par le serveur.
 // Les modifications restent en attente lors d’une coupure ou sans Turso.
@@ -72,7 +74,9 @@ async function syncRounds(refresh=false){
         }else if(local.version===remote.version){
           local.confirmed=remote.version
         }else if(local.version===local.confirmed){
+          const index=local.index
           Object.assign(local,remote)
+          if(local===round && local.holes[index])local.index=index
         }
       }
       if(!rounds.includes(round) && rounds.length)round=rounds[0]
@@ -253,18 +257,22 @@ $('create').onsubmit = e => {
 // Saisie différée. Le score déclaré reste indépendant des clubs connus.
 const dayString = d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 let draft, selected
-function editPast(card){
+function editPast(card, saved){
   $('library').close()
-  draft=card ? structuredClone(card) : newRound(lac.name,9,lac)
+  draft=saved?.draft ?? (card ? structuredClone(card) : newRound(lac.name,9,lac))
   draft.manual=true
   draft.done=true
   $('pastTitle').textContent=card?'Modifier la partie':'Partie passée'
   $('pastDate').max=dayString(new Date())
-  $('pastDate').value=card?dayString(new Date(card.date)):''
-  $('pastSize').value=draft.holes.length
+  $('pastDate').value=saved?.date ?? (card?dayString(new Date(card.date)):'')
+  $('pastSize').value=saved?.size ?? draft.holes.length
   $('pastSize').disabled=!!card
   $('pastError').textContent=''
   buildScores()
+  if(saved){
+    selectPast(saved.selected)
+    Array.from($('pastScores').querySelectorAll('input')).forEach((el,i)=>el.value=saved.scores[i])
+  }
   $('archive').showModal()
   $('archive').scrollTop=0
 }
@@ -424,6 +432,7 @@ function startGPS() {
   },err => {
     if (watch!==id) return
     stopGPS(err.code===1?'GPS refusé. Autorise la localisation dans ton navigateur.':'Position indisponible. Réessaie dehors.')
+    rememberCourse()
     if ($('target').open) $('mapStatus').textContent = status
   },{enableHighAccuracy:true,maximumAge:0,timeout:20000})
   watch = id
@@ -472,7 +481,8 @@ $('green').onclick = () => {
     }).on('tileerror',()=> $('mapStatus').textContent='Image indisponible. Vérifie Internet ou saisis les coordonnées.').addTo(map)
     pin = L.circleMarker([0,0],{radius:9,color:'#fff',fillColor:'#f34d2c',fillOpacity:1})
     userDot = L.circleMarker([0,0],{radius:7,color:'#fff',fillColor:'#1474ec',fillOpacity:1})
-    map.on('click',e=>mark(e.latlng.wrap()))
+    map.on('click',e=>{mark(e.latlng.wrap());rememberCourse()})
+    map.on('moveend',()=>{if($('target').open)rememberCourse()})
     map.on('dragstart',()=>centerOnFix=false)
     $('coordinates').onchange = () => {
       const lat = $('lat').valueAsNumber, lng = $('lng').valueAsNumber
@@ -510,6 +520,51 @@ $('coordinates').onsubmit = e => {
   $('target').close()
   save()
 }
+let rememberCourse=()=>{}
+function courseView(){
+  const view={id:round.id,index:round.index,club:$('club').value,
+    selection:$('selection').open,gps:watch!==null || resumeGPS}
+  if($('archive').open){
+    view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
+      editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}
+  }else if($('library').open){
+    view.create={name:$('courseName').value,template:$('template').value,source:selectedSource()?.id}
+  }else if($('target').open && map?.getZoom()!=null){
+    view.target={lat:$('lat').value,lng:$('lng').value,center:map.getCenter(),zoom:map.getZoom()}
+  }
+  return view
+}
+function restoreCourse(view){
+  const same=round.id===view.id || !rounds.length
+  if(same){
+    $('selection').open=!!view.selection
+    if(view.club)$('club').value=view.club
+  }
+  if(view.dialog==='archive' && view.editor){
+    editPast(view.editor.editing?view.editor.draft:null,view.editor)
+  }else if(view.dialog==='library' && view.create){
+    $('rounds').click()
+    const {template,name,source}=view.create
+    const index=rounds.findIndex(r=>r.id===source)
+    $('template').value=source ? (index<0?'lac9':'copy'+index) : template
+    $('courseName').value=name
+  }else if(same && view.dialog==='target' && view.target && !round.done){
+    $('green').click()
+    const {lat,lng,center,zoom}=view.target
+    centerOnFix=false
+    pin.remove()
+    $('lat').value=lat
+    $('lng').value=lng
+    if(lat && lng && $('coordinates').checkValidity())pin.setLatLng([Number(lat),Number(lng)]).addTo(map)
+    map.setView(center,zoom,{animate:false})
+  }
+  if(same && view.gps && !round.done){
+    if(document.hidden)resumeGPS=true
+    else startGPS()
+  }
+}
 render()
+restoreCourse(previousView)
+rememberCourse=resume.track(courseView)
 syncRounds(true)
 $('offline').textContent = 'En cas de coupure, garde cette page ouverte. La vue satellite et la reconnexion nécessitent Internet.'
