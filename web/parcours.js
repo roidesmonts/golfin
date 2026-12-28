@@ -654,7 +654,7 @@ function restoreCourse(view){
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
 }
 function setupTopics(previous){
-  const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons'}
+  const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges'}
   function select(topic){
     $('generalPanel').dataset.topic=topic
     for(const [name,id] of Object.entries(topics)){
@@ -675,6 +675,7 @@ if(isStats){
   renderBenchmarks(previousView.handicap)
   setupDriver(previousView)
   setupIrons(previousView)
+  setupWedges(previousView)
   setupTopics(previousView)
   statsPage(!!previousView.general)
 }else startGPS()
@@ -683,7 +684,7 @@ if(!isStats)restoreCourse(previousView)
 function statsView(){
   return {general:$('analysisPanel').hidden,handicap:$('generalPanel').dataset.handicap,
     topic:$('generalPanel').dataset.topic,ironIndex:$('irons').dataset.selected,
-    ironRange:$('ironRange').value,age:$('driverAge').value,group:$('driverGroup').value,
+    wedgeIndex:$('wedges').dataset.selected,ironRange:$('ironRange').value,age:$('driverAge').value,group:$('driverGroup').value,
     driverIndex:$('driver').dataset.selected}
 }
 rememberCourse=resume.track(isStats?statsView:courseView)

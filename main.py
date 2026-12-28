@@ -108,7 +108,7 @@ def course_html(stats=False):
         html = html.replace(f'<script src="/static/{name}.js"></script>', f"<script>{js}</script>")
     if stats:
         html = html.replace('data-screen="course"', 'data-screen="stats"')
-        for topic in ("putting", "driver", "irons"):
+        for topic in ("putting", "driver", "irons", "wedges"):
             html = html.replace(f"<!-- {topic} -->", (web/f"{topic}.html").read_text())
             html = html.replace("</head>", f"<style>{(web/f'{topic}.css').read_text()}</style></head>")
             script = (web/f"{topic}.js").read_text()
