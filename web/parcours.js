@@ -6,7 +6,8 @@ function newRound(name, size, source) {
     id:crypto.randomUUID(), name, date: Date.now(), index: 0,
     holes: Array.from({length:size}, (_,i) => ({
       par:source?.holes[i%source.holes.length].par || null, green:source?.holes[i%source.holes.length].green || null,
-      way:source?.holes[i%source.holes.length].way, shots:[]
+      way:source?.holes[i%source.holes.length].way, shots:[],
+      ...(source?.id?{start:source.holes[i].start,diameter:source.holes[i].diameter}:{})
     }))
   }
 }
@@ -319,9 +320,9 @@ function render(){
   const h=current()
   $('name').textContent=round.name===lac.name?'Lac au Duc':round.name
   const localCourse=!round.test && (round.name===lac.name || h.way===ploermel[round.index%9].way)
-  document.querySelector('.edges').hidden=!!round.test
+  document.querySelector('.edges').hidden=!!round.test && !h.diameter
   $('planButton').hidden=!localCourse
-  $('teeLength').textContent=localCourse?tee.value+' · '+teeLengths[tee.value][round.index%9]+' m':round.test?'Test · Hors stats':''
+  $('teeLength').textContent=localCourse?tee.value+' · '+teeLengths[tee.value][round.index%9]+' m':round.test?(h.start?'Départ · '+holeMetres(h)+' m · Test':'Test · Hors stats'):''
   if($('plan').open)renderPlan()
   $('hole').textContent='Trou '+(round.index+1)
   $('par').textContent=h.par?'Par '+h.par:''
@@ -584,13 +585,60 @@ function showChoice(){
   $('testSummary').textContent=c?holeCount(c)+' · Sur cet appareil · Hors stats':''
 }
 $('courseChoice').onchange=showChoice
-function openLibrary(id=round.test?round.courseId:''){
+function showSection(catalog){
+  $('catalog').hidden=!catalog
+  $('games').hidden=catalog
+  $('coursesTab').setAttribute('aria-pressed',String(catalog))
+  $('gamesTab').setAttribute('aria-pressed',String(!catalog))
+}
+$('coursesTab').onclick=()=>showSection(true)
+$('gamesTab').onclick=()=>showSection(false)
+function prepareGame(id){
+  $('courseChoice').value=id
+  showChoice()
+  showSection(false)
+  $('launch').scrollIntoView({block:'nearest'})
+}
+$('playLac').onclick=()=>prepareGame('')
+for(const name of Object.keys(teeLengths))$('homeTee').add(new Option(name,name))
+function renderLac(){
+  $('homeTee').value=tee.value
+  $('lacInfo').textContent='9 trous · Par 36 · '+teeLengths[tee.value].reduce((a,b)=>a+b,0)+' m'
+}
+$('homeTee').onchange=()=>{
+  tee.value=$('homeTee').value
+  renderLac()
+  render()
+}
+const holeMetres=h=>Math.round(metresBetween(h.start,h.green))
+function renderCatalog(){
+  renderLac()
+  $('personalCourses').replaceChildren()
+  for(const c of courses){
+    const item=document.createElement('article')
+    item.className='courseItem'
+    const title=document.createElement('h3')
+    title.textContent=c.name
+    const info=document.createElement('small')
+    info.textContent=holeCount(c)+' · Par '+c.holes.reduce((n,h)=>n+h.par,0)+
+      (c.holes.every(h=>h.start)?' · '+c.holes.reduce((n,h)=>n+holeMetres(h),0)+' m':' · Départs à placer')+' · Test'
+    const actions=document.createElement('div')
+    actions.className='row'
+    button(actions,'Modifier',()=>editCourse(c)).className='pill modifyCourse'
+    button(actions,'Jouer →',()=>prepareGame(c.id)).className='pill'
+    item.append(title,info,actions)
+    $('personalCourses').append(item)
+  }
+}
+function openLibrary(id=round.test?round.courseId:'',catalog=false){
   if(round.version)cacheRounds()
   const choice=$('courseChoice')
   choice.replaceChildren(new Option(lac.name,''))
   for(const c of courses)choice.add(new Option(c.name+' · Test',c.id))
   choice.value=courses.some(c=>c.id===id)?id:''
   showChoice()
+  renderCatalog()
+  showSection(catalog)
   renderList()
   $('library').show()
   window.scrollTo(0,0)
@@ -599,7 +647,7 @@ $('rounds').onclick=()=>openLibrary()
 $('courseTab').onclick=e=>{
   if(isStats)return
   e.preventDefault()
-  openLibrary()
+  openLibrary(undefined,true)
 }
 $('create').onsubmit=e=>{
   e.preventDefault()
@@ -610,29 +658,56 @@ $('create').onsubmit=e=>{
   save()
 }
 
-let garden, pins, target=0, followFix=false
+let garden, pins, target=0, followFix=false, placing='green'
 function gpsPoint(){
   return freshPosition()?[position.coords.latitude,position.coords.longitude]:null
 }
 function drawPins(){
-  $('placing').textContent='Green du trou '+(target+1)
+  const hole=design.holes[target]
+  $('placing').textContent=(placing==='start'?'Départ':'Green')+' du trou '+(target+1)
+  $('placeStart').setAttribute('aria-pressed',String(placing==='start'))
+  $('placeGreen').setAttribute('aria-pressed',String(placing==='green'))
+  $('clearStart').hidden=!hole.start
+  $('holeLength').textContent=hole.start && hole.green?'Départ → centre du green · '+holeMetres(hole)+' m':'Départ facultatif'
   if(!pins)return
   pins.clearLayers()
   design.holes.forEach((h,i)=>{
-    if(!h.green)return
-    const icon=L.divIcon({className:'gardenPin'+(target===i?' selected':''),html:String(i+1),iconSize:[26,26]})
-    L.marker(h.green,{icon,interactive:false}).addTo(pins)
+    const selected=target===i
+    if(h.green && h.start)L.polyline([h.start,h.green],{color:'white',weight:2,dashArray:'4 5',interactive:false}).addTo(pins)
+    if(h.green)L.circle(h.green,{radius:h.diameter/2,color:'#d4fc78',weight:2,fillOpacity:selected?.36:.12,interactive:false}).addTo(pins)
+    for(const key of ['green','start']){
+      if(!h[key])continue
+      const active=selected && placing===key
+      const icon=L.divIcon({className:'gardenPin '+key+(active?' selected':''),html:(key==='start'?'D':'')+(i+1),iconSize:[26,26]})
+      L.marker(h[key],{icon,interactive:false,zIndexOffset:active?1000:0}).addTo(pins)
+    }
   })
 }
 function assignPoint(i,point){
   followFix=false
-  design.holes[i].green=point
+  design.holes[i][placing]=point
   $('designError').textContent=''
-  const next=design.holes.findIndex(h=>!h.green)
+  const next=design.holes.findIndex(h=>!h[placing])
   target=next<0?i:next
   renderTargets()
   rememberCourse()
 }
+$('placeStart').onclick=()=>{placing='start';drawPins()}
+$('placeGreen').onclick=()=>{placing='green';drawPins()}
+$('clearStart').onclick=()=>{delete design.holes[target].start;drawPins()}
+$('diameter').oninput=()=>{
+  if(!$('diameter').validity.valid)return
+  design.holes[target].diameter=$('diameter').valueAsNumber
+  drawPins()
+}
+function selectTarget(i){
+  target=i
+  const h=design.holes[i]
+  const point=h[placing]||h.green||h.start
+  if(point)garden?.panTo(point)
+  renderTargets()
+}
+$('holePicker').onchange=()=>selectTarget(Number($('holePicker').value))
 async function openGarden(){
   $('mapNotice').textContent='Chargement de la photo…'
   if(!window.L){
@@ -664,7 +739,7 @@ async function openGarden(){
       .on('tileload',()=>{$('mapNotice').textContent=''}).addTo(garden)
   }
   garden.invalidateSize()
-  const points=design.holes.filter(h=>h.green).map(h=>h.green)
+  const points=design.holes.flatMap(h=>[h.green,h.start]).filter(Boolean)
   if(points.length)garden.fitBounds(points,{padding:[26,26],maxZoom:20})
   else garden.setView(gpsPoint()||ploermel[0].green,gpsPoint()?20:14)
   followFix=!points.length && !gpsPoint()
@@ -698,10 +773,12 @@ $('address').onkeydown=e=>{
   if(e.key==='Enter'){e.preventDefault();$('findAddress').click()}
 }
 
-const blankTarget=()=>({par:3,green:null})
-function editCourse(c){
+const blankTarget=()=>({par:3,green:null,diameter:4})
+function editCourse(c,state={}){
   design=c?structuredClone(c):{id:crypto.randomUUID(),name:'Jardin',holes:[blankTarget(),blankTarget()]}
-  target=Math.max(0,design.holes.findIndex(h=>!h.green))
+  for(const h of design.holes)h.diameter??=4
+  placing=state.placing==='start'?'start':'green'
+  target=state.target??Math.max(0,design.holes.findIndex(h=>!h.green))
   $('address').value=''
   $('courseName').value=design.name
   $('designError').textContent=''
@@ -711,7 +788,6 @@ function editCourse(c){
   showGPS()
 }
 $('newCourse').onclick=()=>editCourse()
-$('modifyCourse').onclick=()=>editCourse(chosenCourse())
 $('addTarget').onclick=()=>{
   target=design.holes.length
   design.holes.push(blankTarget())
@@ -724,6 +800,9 @@ $('removeTarget').onclick=()=>{
   renderTargets()
 }
 function renderTargets(){
+  $('diameter').value=design.holes[target].diameter
+  $('holePicker').replaceChildren(...design.holes.map((_,i)=>new Option('Trou '+(i+1),i)))
+  $('holePicker').value=target
   $('targets').replaceChildren()
   design.holes.forEach((h,i)=>{
     const row=document.createElement('div')
@@ -734,9 +813,7 @@ function renderTargets(){
     par.value=h.par
     par.onchange=()=>h.par=Number(par.value)
     const choose=button(row,'Trou '+(i+1)+(h.green?' ✓':''),()=>{
-      target=i
-      if(h.green)garden?.panTo(h.green)
-      renderTargets()
+      selectTarget(i)
       $('gardenMap').scrollIntoView({block:'nearest'})
     })
     choose.className=h.green?'pill marked':'pill'
@@ -1033,7 +1110,10 @@ function showGPS(){
   $('fix').textContent=freshPosition()?'Précision GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
   const meters=distanceToGreen()
   const mapped=mappedGreen()
-  const range=mapped && meters!=null && meters<3000 ? edges(mapped.outline,mapped.green,meters) : null
+  const radius=current().diameter/2
+  const range=meters==null?null:round.test && radius
+    ? [Math.max(0,Math.round(meters-radius)),Math.round(meters+radius)]
+    : mapped && meters<3000 ? edges(mapped.outline,mapped.green,meters) : null
   $('meters').textContent=meters==null?'—':meters>=10000?(meters/1000).toFixed(1).replace('.',','):Math.round(meters)
   $('meters').nextElementSibling.textContent=meters>=10000?'km':'m'
   $('meters').parentElement.classList.toggle('long',meters>=1000)
@@ -1078,9 +1158,10 @@ function courseView(){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
       editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}
   }else if($('library').open){
+    view.catalog=!$('catalog').hidden
     view.size=$('template').value
     view.courseId=$('courseChoice').value
-    if($('designer').open)view.design={...design,name:$('courseName').value}
+    if($('designer').open)Object.assign(view,{design:{...design,name:$('courseName').value},target,placing})
   }
   else if($('scorecard').open)view.card={id:card.id,index:cardIndex}
   else if($('ending').open)view.ending=ending
@@ -1092,14 +1173,14 @@ function restoreCourse(view){
     editPast(view.editor.editing?view.editor.draft:null,view.editor)
   }else if(view.dialog==='library'){
     $('template').value=view.size==='18'?'18':'9'
-    openLibrary(view.courseId)
-    if(view.design)editCourse(view.design)
+    openLibrary(view.courseId,view.catalog || !!view.design)
+    if(view.design)editCourse(view.design,view)
   }else if(view.dialog==='scorecard' && view.card){
     const r=rounds.find(r=>r.id===view.card.id)||round
     openCard(r,r.holes[view.card.index]?view.card.index:r.index)
   }else if(view.dialog==='incidentDialog')openIncident()
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
-  else if(!view.id && !view.empty && !round.version)openLibrary()
+  else if(!view.id && !view.empty && !round.version)openLibrary(undefined,true)
 }
 function setupTopics(previous){
   const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges',scoring:'showScoring'}

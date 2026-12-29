@@ -16,20 +16,34 @@
 <p role="alert" id="error"></p>
 <dialog id="library">
 <button class="close" aria-label="Fermer">×</button>
-<h1>Mes parties</h1>
+<div id="hubTabs" role="group" aria-label="Accueil du parcours">
+<button id="coursesTab" aria-controls="catalog">Parcours</button>
+<button id="gamesTab" aria-controls="games">Parties</button>
+</div>
+<section id="catalog">
+<div class="row"><h3>Mes parcours</h3><button class="pill" id="newCourse">＋ Créer</button></div>
+<article class="courseItem">
+<h3>Lac au Duc · Ploërmel</h3><small id="lacInfo"></small>
+<div class="row"><label>Départ <select id="homeTee"></select></label><button id="playLac" class="pill">Jouer →</button></div>
+</article>
+<div id="personalCourses"></div>
+<p>Les parcours test sont enregistrés sur cet appareil et exclus des statistiques.</p>
+</section>
+<section id="games" hidden>
 <section id="ongoing"><h3>En cours</h3><div id="activeList" class="roundList"></div></section>
 <section id="launch">
 <h3>Nouvelle partie</h3>
 <select id="courseChoice" aria-label="Parcours"></select>
-<div id="testInfo" hidden><span id="testSummary"></span><button id="modifyCourse">Modifier le parcours</button></div>
+<div id="testInfo" hidden><span id="testSummary"></span></div>
 <form id="create" class="row">
 <select id="template" aria-label="Format de la nouvelle partie"><option value="9">9 trous</option><option value="18">18 trous</option></select>
 <button class="primary">Démarrer →</button>
 </form>
-<button id="newCourse">＋ Créer un parcours test</button>
+
 </section>
 <div class="row"><h3>Terminées</h3><button id="past" class="pill">＋ Partie passée</button></div>
 <div id="list" class="roundList"></div>
+</section>
 <p id="warning" role="status"></p>
 <small>Greens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="/static/ploermel.js">ODbL</a></small>
 <form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
@@ -37,7 +51,7 @@
 <section id="play">
 <div class="row heading"><div class="courseName"><h1 id="name">Lac au Duc</h1><span id="teeLength"></span></div>
 <button id="planButton" class="pill" aria-label="Plan du parcours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>Plan</button>
-<button id="rounds" class="pill" aria-label="Quitter et retrouver mes parties">← Mes parties</button></div>
+<button id="rounds" class="pill" aria-label="Quitter et retrouver mes parties">← Menu</button></div>
 <section id="range" aria-label="Télémètre">
 <svg class="terrain" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
 <defs><path id="curve" d="M-50 0 Q130 -30 74 77 T-3 230 T-60 350"/></defs>
@@ -134,17 +148,23 @@
 <h3 id="designerTitle">Parcours test</h3>
 <form id="courseForm">
 <label>Nom du parcours<input id="courseName" required maxlength="32" pattern=".*\S.*"></label>
-<p>Choisis un trou puis touche la photo pour placer son green. Fais glisser la carte pour te déplacer.</p>
+<p>Choisis le départ ou le green, puis touche la photo pour le placer.</p>
 <div class="row"><input id="address" placeholder="Adresse ou commune" aria-label="Adresse ou commune" autocomplete="off"><button type="button" class="pill" id="findAddress">Chercher</button></div>
+<div class="row" id="pinControls">
+<select id="holePicker" aria-label="Trou à modifier"></select>
+<button type="button" id="placeStart">Départ</button><button type="button" id="placeGreen">Green</button>
+</div>
 <div class="row"><strong id="placing" aria-live="polite"></strong><button type="button" id="locate">Ma position</button></div>
 <div id="gardenMap" aria-label="Photo aérienne du parcours test"></div>
 <small id="mapNotice" role="status"></small>
-<small id="fix" role="status"></small>
+<div class="row"><small id="fix" role="status"></small><button type="button" id="clearStart">Retirer le départ</button></div>
+<label id="sizeControl">Diamètre du green <input id="diameter" type="number" inputmode="decimal" min="0.5" max="100" step="0.1" required> m</label>
+<small id="holeLength"></small>
 <div id="targets"></div>
 <div class="row"><button id="addTarget" type="button" class="pill">＋ Trou</button><button id="removeTarget" type="button">Retirer le dernier</button></div>
 <p id="designError" role="alert"></p>
 <button class="primary">Enregistrer le parcours</button>
-<p>« Ici » place le green à ta position GPS. Recherche et photos via l’IGN. Essais sur cet appareil uniquement, hors statistiques. Les modifications s’appliquent aux futures parties.</p>
+<p>« Ici » place le repère sélectionné à ta position GPS. Recherche et photos via l’IGN. Essais sur cet appareil uniquement, hors statistiques. Les modifications s’appliquent aux futures parties.</p>
 </form>
 </dialog>
 <dialog id="scorecard">

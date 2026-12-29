@@ -172,14 +172,12 @@ a{color:inherit}
 #plan:has(#holeDetail:not([hidden])) .planControls{margin:5px 0}
 
 #library{position:relative;inset:auto;max-width:100%;margin:18px auto;padding:clamp(14px,4vw,25px)}
-#library h1{font-size:27px}
 #launch{background:var(--forest);color:white;padding:18px;border-radius:20px;margin:18px 0 22px}
 #launch select{min-width:0;max-width:100%;font-size:16px}
 #courseChoice{width:100%;margin:12px 0}
 #launch #create{margin:0 0 10px;gap:8px}
 #create .primary{padding:14px 10px}
 #launch button:not(.primary){color:var(--lime);padding:9px 0}
-#newCourse{width:100%;border-top:1px solid #ffffff36}
 #testInfo,#designer p,#fix{font-size:14px}
 #designer{padding:20px}
 #designer label{display:block;margin-top:12px}
@@ -208,3 +206,22 @@ a{color:inherit}
 #designer{max-width:min(540px,96%)}
 #designer p{line-height:1.35}
 #mapNotice{color:#923e1b;display:block}
+
+#hubTabs,#pinControls{display:flex;gap:4px;padding:4px;background:#edf2eb;border-radius:16px}
+#hubTabs{margin:0 36px 20px 0}
+#hubTabs button,#pinControls button{flex:1;padding:11px 6px;border-radius:12px}
+#hubTabs [aria-pressed=true],#pinControls [aria-pressed=true]{background:var(--forest);color:white}
+#catalog>p{font-size:14px;color:var(--muted)}
+.courseItem{border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.courseItem small,#holeLength{color:var(--muted)}
+.courseItem .row{margin-top:12px}
+.courseItem label{font-size:14px}
+#homeTee{font-size:16px;padding:9px}
+.courseItem button:last-child,#newCourse{background:var(--lime);font-weight:bold;border-color:transparent}
+#pinControls select{padding:10px 6px}
+#designer .gardenPin.start{border-radius:6px;background:#ffca66;color:var(--ink)}
+#designer .gardenPin.start.selected{border-color:var(--ink)}
+#designer #sizeControl{display:flex;align-items:center;gap:8px;font-size:15px}
+#diameter{width:82px;margin:0;padding:9px}
+#clearStart{font-size:13px;color:#a6361e}
+@media(max-width:370px){.courseItem{padding:10px}#homeTee{font-size:14px}.courseItem .row{gap:4px}}
