@@ -69,6 +69,15 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     assert.equal((await recorded).status(),200)
     const live=(await (await mobile.request.get('/api/parties')).json()).cards[0]
     assert.deepEqual(live.holes[0].shots[0].point,[47.946,-2.41])
+    const refined=mobile.waitForResponse(r=>r.request().method()==='PUT' && r.request().postDataJSON().holes[0].shots[0]?.accuracy===2,{timeout:13000})
+    await mobile.context().setGeolocation({latitude:47.94603,longitude:-2.41,accuracy:2})
+    assert.equal((await refined).status(),200)
+    const improved=(await (await mobile.request.get('/api/parties')).json()).cards[0]
+    assert.equal(improved.id,live.id)
+    assert.equal(improved.holes[0].shots.length,1)
+    assert.equal(improved.holes[0].shots[0].time,live.holes[0].shots[0].time)
+    assert.deepEqual(improved.holes[0].shots[0].point,[47.94603,-2.41])
+    assert.ok(improved.holes[0].shots[0].distance<live.holes[0].shots[0].distance)
     await mobile.click('#incident')
     const saved=mobile.waitForResponse(r=>r.request().method()==='PUT')
     await mobile.locator('#incidentChoices button').first().click()
@@ -101,6 +110,7 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     const deleted=mobile.waitForResponse(r=>r.request().method()==='DELETE')
     await mobile.click('#confirmForget')
     assert.equal((await deleted).status(),200)
+    await p.context().setGeolocation({latitude:47.946,longitude:-2.41,accuracy:4})
     const refresh=p.waitForResponse('**/api/parties')
     await p.reload()
     assert.ok((await (await refresh).json()).deleted.includes(corrected.id))

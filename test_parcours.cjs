@@ -501,3 +501,71 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     await p.waitForSelector('#shotMap .shotPin')
   }finally{await browser.close()}
 })
+
+test('Affiner uniquement le dernier coup immobile pendant 15 secondes',async()=>{
+  const browser=await chromium.launch()
+  try{
+    const p=await browser.newPage({viewport:{width:375,height:720}})
+    p.setDefaultTimeout(5000)
+    await p.clock.install()
+    await p.addInitScript(()=>{
+      navigator.geolocation.watchPosition=success=>{
+        window.fix=(latitude,accuracy,speed=null,age=0)=>success({
+          coords:{latitude,longitude:-2.4105347,accuracy,speed},timestamp:Date.now()-age
+        })
+        return 1
+      }
+    })
+    await p.goto('http://localhost:8181/parcours')
+    await p.fill('input[name=code]',process.env.GOLFIN_PASSWORD)
+    await p.click('button.primary')
+    await p.click('#playLac')
+    await p.click('#create button')
+    const hit=()=>p.locator('#quickClubs button').nth(1).click()
+    const shots=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('golfin.rounds.v1'))[0].holes[0].shots)
+    await hit()
+    const first=(await shots())[0]
+    assert.equal(first.point,undefined)
+    assert.match(await p.textContent('#gpsStatus'),/attente GPS/)
+    await p.evaluate(()=>fix(47.9459,2,null,3000))
+    assert.equal((await shots())[0].point,undefined)
+    await p.evaluate(()=>fix(47.9468,18))
+    assert.equal((await shots())[0].accuracy,18)
+    await p.evaluate(()=>fix(47.9469,4))
+    const best=(await shots())[0]
+    assert.equal(best.time,first.time)
+    assert.equal(best.distance,8)
+    assert.equal(best.accuracy,4)
+    assert.deepEqual(best.point,[47.9469,-2.4105347])
+    await p.evaluate(()=>fix(47.94692,7))
+    assert.deepEqual(await shots(),[best])
+    await p.evaluate(()=>fix(47.94692,3,1.5))
+    await p.evaluate(()=>fix(47.94693,2))
+    assert.deepEqual(await shots(),[best])
+    await hit()
+    await p.evaluate(()=>fix(47.94795,1))
+    assert.equal((await shots())[1].accuracy,2)
+    await p.evaluate(()=>fix(47.9468,12))
+    await hit()
+    await p.clock.fastForward(16000)
+    await p.evaluate(()=>fix(47.94682,3))
+    assert.equal((await shots())[2].accuracy,12)
+    await hit()
+    await p.click('#next')
+    await p.click('#prev')
+    await p.evaluate(()=>fix(47.94682,2))
+    assert.equal((await shots())[3].accuracy,3)
+    await hit()
+    await p.evaluate(()=>{
+      window.dispatchEvent(new Event('pagehide'))
+      window.dispatchEvent(new Event('pageshow'))
+      fix(47.94682,1)
+    })
+    assert.equal((await shots())[4].accuracy,2)
+    await hit()
+    await p.click('#undo')
+    await p.evaluate(()=>fix(47.94682,0.5))
+    assert.equal((await shots()).length,5)
+    assert.equal((await shots())[4].accuracy,2)
+  }finally{await browser.close()}
+})

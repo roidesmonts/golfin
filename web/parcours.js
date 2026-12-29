@@ -43,13 +43,16 @@ function cacheRounds(){
     $('error').textContent='Sauvegarde locale impossible. Garde cette page ouverte.'
   }
 }
-function save(updated=round){
+function persistRound(updated){
   updated.version=crypto.randomUUID()
   rounds=[updated,...rounds.filter(r=>r.id!==updated.id)]
   cacheRounds()
+  syncRounds()
+}
+function save(updated=round){
+  persistRound(updated)
   render()
   rememberCourse()
-  syncRounds()
 }
 async function syncRounds(refresh=false){
   if(syncing){pendingSync=true;return}
@@ -76,6 +79,7 @@ async function syncRounds(refresh=false){
           local.confirmed=remote.version
         }else if(local.version===local.confirmed){
           const index=local.index
+          if(local===round)stopRefinement()
           Object.assign(local,remote)
           if(local===round && local.holes[index])local.index=index
         }
@@ -149,6 +153,7 @@ const isStats=location.pathname==='/stats'
 let card,cardIndex,ending,rememberCourse=()=>{}
 function move(i){
   if(!round.holes[i] || round.done)return
+  stopRefinement()
   round.index=i
   render()
   rememberCourse()
@@ -173,6 +178,7 @@ for(const [reason,label] of Object.entries(incidents)){
     $('incidentDialog').close()
     if(!canReport())return
     // Le coup qui précède cette pénalité reste compté pour son club.
+    stopRefinement()
     current().shots.push({club:'Pénalité',incident:reason,time:Date.now()})
     save()
   }).className='pill'
@@ -471,19 +477,65 @@ function render(){
   if($('library').open)renderList()
   showGPS()
 }
+// Seul le dernier coup saisi peut être affiné, sans jamais rouvrir cette
+// fenêtre après une reprise de la page ou de la partie.
+const refinementMs=15000
+let refinement=null
+function stopRefinement(){
+  if(!refinement)return
+  clearTimeout(refinement.timer)
+  refinement=null
+  showGPS()
+}
+function recordPoint(shot,fix){
+  const {latitude,longitude,accuracy}=fix.coords
+  shot.point=[latitude,longitude]
+  shot.accuracy=accuracy
+  const green=current().green
+  shot.distance=green?Math.round(metresBetween(shot.point,green)):null
+}
+function refineShot(fix){
+  if(!refinement)return
+  const {shot,hole}=refinement
+  if(document.hidden || round.done || current()!==hole || hole.shots.at(-1)!==shot ||
+     Date.now()-shot.time>=refinementMs){
+    stopRefinement()
+    return
+  }
+  // Safari peut renvoyer une mesure en cache antérieure au toucher.
+  if(fix.timestamp<shot.time || fix.timestamp<refinement.lastTime)return
+  refinement.lastTime=fix.timestamp
+  const {latitude,longitude,accuracy,speed}=fix.coords
+  if(speed>=1){
+    stopRefinement()
+    return
+  }
+  if(shot.point){
+    const shift=metresBetween(shot.point,[latitude,longitude])
+    // Une position approximative peut se corriger de plusieurs mètres.
+    // Ne pas suivre le joueur à pied si la vitesse GPS est indisponible.
+    if(shift>Math.max(5,Math.min(15,shot.accuracy),accuracy)){
+      stopRefinement()
+      return
+    }
+    if(accuracy>=shot.accuracy)return
+  }
+  recordPoint(shot,fix)
+  // Mettre à jour la carte sans réinitialiser le zoom du plan en cours.
+  persistRound(round)
+  if($('scorecard').open && card===round && cardIndex===round.index)renderCard()
+}
 function addShot(club){
   if(round.done || current().shots.length>=99)return
-  const shot={club,distance:distance(),time:Date.now()}
-  if(freshPosition()){
-    const {latitude,longitude,accuracy}=position.coords
-    shot.point=[latitude,longitude]
-    shot.accuracy=accuracy
-  }
+  stopRefinement()
+  const shot={club,distance:null,time:Date.now()}
+  if(freshPosition())recordPoint(shot,position)
   current().shots.push(shot)
+  refinement={shot,hole:current(),lastTime:position?.timestamp??0,timer:setTimeout(stopRefinement,refinementMs)}
   save()
 }
 for(const club of clubs)button('quickClubs',club,()=>addShot(club))
-$('undo').onclick=()=>{current().shots.pop();save()}
+$('undo').onclick=()=>{stopRefinement();current().shots.pop();save()}
 $('prev').onclick=()=>move(round.index-1)
 $('next').onclick=()=>move(round.index+1)
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
@@ -539,6 +591,7 @@ $('lessPutt').onclick=()=>{ending.putts--;updateEnd()}
 $('morePutt').onclick=()=>{ending.putts++;updateEnd()}
 $('endHole').onclick=()=>round.done?openLibrary():endHole()
 $('confirmEnd').onclick=()=>{
+  stopRefinement()
   const h=current()
   let delta=ending.putts-countClub(h,'Putter')
   while(delta<0){
@@ -736,6 +789,7 @@ function openCard(r,i=r.index,view={}){
 $('cardButton').onclick=()=>openCard(round)
 $('finish').onclick=()=>{
   if(card.done || !total(card))return
+  stopRefinement()
   card.done=true
   expanded=false
   save(card)
@@ -762,6 +816,7 @@ try{
 function discardRounds(ids){
   rounds=rounds.filter(r=>!ids.has(r.id))
   if(ids.has(round.id)){
+    stopRefinement()
     round=activeCard()||newRound(lac.name,9,lac)
     if(!isStats){
       for(const id of ['ending','incidentDialog','plan'])$(id).close()
@@ -892,6 +947,7 @@ function renderCatalog(){
   }
 }
 function openLibrary(id=round.courseId||'',catalog=false){
+  stopRefinement()
   if(round.version)cacheRounds()
   const choice=$('courseChoice')
   choice.replaceChildren(new Option(lac.name,''))
@@ -1353,10 +1409,6 @@ function distanceToGreen(){
   if(!freshPosition() || !current().green)return null
   return metresBetween([position.coords.latitude,position.coords.longitude],current().green)
 }
-function distance(){
-  const d=distanceToGreen()
-  return d==null?null:Math.round(d)
-}
 // Intersections du contour avec la droite joueur-centre, en coordonnées
 // locales. Le paramètre t vaut 0 au joueur et 1 au centre du green.
 function edges(outline, center, meters) {
@@ -1397,6 +1449,10 @@ function showGPS(){
   $('front').textContent=range?range[0]+' m':'—'
   $('back').textContent=range?range[1]+' m':'—'
   $('gpsStatus').textContent=!current().green?'Green indisponible':freshPosition()?'GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
+  if(refinement){
+    const best=refinement.shot.accuracy
+    $('gpsStatus').textContent+=best==null?' · Coup en attente GPS':' · Coup ± '+Math.ceil(best)+' m ↻'
+  }
 }
 function pauseGPS(){
   clearTimeout(expiry)
@@ -1411,7 +1467,9 @@ function startGPS(){
   if(!navigator.geolocation){gpsMessage='GPS indisponible';showGPS();return}
   const id=navigator.geolocation.watchPosition(fix=>{
     if(watch!==id)return
+    if(document.hidden || (position && fix.timestamp<position.timestamp))return
     position=fix
+    refineShot(fix)
     clearTimeout(expiry)
     expiry=setTimeout(()=>{pauseGPS();startGPS()},Math.max(1000,15000-(Date.now()-fix.timestamp)))
     showGPS()
@@ -1424,8 +1482,12 @@ function startGPS(){
   },{enableHighAccuracy:true,maximumAge:3000,timeout:12000})
   watch=id
 }
-document.addEventListener('visibilitychange',()=>document.hidden?pauseGPS():startGPS())
-window.addEventListener('pagehide',pauseGPS)
+function leaveGPS(){
+  stopRefinement()
+  pauseGPS()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?leaveGPS():startGPS())
+window.addEventListener('pagehide',leaveGPS)
 window.addEventListener('pageshow',startGPS)
 
 function courseView(){
