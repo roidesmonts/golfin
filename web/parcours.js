@@ -179,6 +179,7 @@ for(const [reason,label] of Object.entries(incidents)){
     if(!canReport())return
     // Le coup qui précède cette pénalité reste compté pour son club.
     stopRefinement()
+    delete current().validatedAt
     current().shots.push({club:'Pénalité',incident:reason,time:Date.now()})
     save()
   }).className='pill'
@@ -530,12 +531,13 @@ function addShot(club){
   stopRefinement()
   const shot={club,distance:null,time:Date.now()}
   if(freshPosition())recordPoint(shot,position)
+  delete current().validatedAt
   current().shots.push(shot)
   refinement={shot,hole:current(),lastTime:position?.timestamp??0,timer:setTimeout(stopRefinement,refinementMs)}
   save()
 }
 for(const club of clubs)button('quickClubs',club,()=>addShot(club))
-$('undo').onclick=()=>{stopRefinement();current().shots.pop();save()}
+$('undo').onclick=()=>{stopRefinement();delete current().validatedAt;current().shots.pop();save()}
 $('prev').onclick=()=>move(round.index-1)
 $('next').onclick=()=>move(round.index+1)
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
@@ -606,6 +608,7 @@ $('confirmEnd').onclick=()=>{
     if(ending.range)first.firstPuttRange=ending.range
     else delete first.firstPuttRange
   }
+  h.validatedAt??=Date.now()
   $('ending').close()
   const last=round.index===round.holes.length-1
   if(!last)round.index++
@@ -625,6 +628,18 @@ function holeResult(par,n){
     0:'Par',1:'Bogey',2:'Double bogey',3:'Triple bogey',4:'Quadruple bogey'})[diff]
   return label || (diff>0?'+'+diff:String(diff))
 }
+// Garder l'heure du terrain, y compris si la carte est relue depuis un autre fuseau.
+const courseClock=new Intl.DateTimeFormat('fr-FR',{
+  timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+})
+function clockTime(timestamp,seconds=false){
+  if(!Number.isFinite(timestamp) || timestamp>8640000000000000)return '—'
+  const value=courseClock.format(timestamp)
+  return seconds?value:value.slice(0,5)
+}
+function firstShotTime(h){
+  return h.shots.find(s=>s.time!=null && s.club!=='Pénalité')?.time
+}
 function cardLine(parent,values){
   for(const value of values){
     const cell=document.createElement('span')
@@ -642,11 +657,17 @@ function renderShots(parent,h,i){
   h.shots.forEach((s,j)=>{
     const line=document.createElement('div')
     const m=measured(s,h.shots[j+1])
-    line.textContent=(j+1)+' · '+shotLabel(s)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
+    line.className='shotLine'
+    cardLine(line,[clockTime(s.time,true),(j+1)+' · '+shotLabel(s)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')])
     detail.append(line)
   })
   if(h.score>h.shots.length)detail.append(strokes(h.score-h.shots.length)+' sans détail')
   if(!holeScore(h))detail.append('Trou non joué')
+  if(h.validatedAt!=null){
+    const end=document.createElement('small')
+    end.textContent='Trou validé à '+clockTime(h.validatedAt,true)
+    detail.append(end)
+  }
   const actions=document.createElement('div')
   actions.className='row'
   if(card===round && !card.done)button(actions,'Aller au trou '+(i+1),()=>goToHole(i))
@@ -657,6 +678,11 @@ function renderShots(parent,h,i){
 function renderCard(){
   const played=card.holes.filter(holeScore)
   $('cardName').textContent=card.name+' · '+dateOf(card)
+  const times=played.map(firstShotTime).filter(Number.isFinite)
+  const timing=[]
+  if(times.length)timing.push('Premier coup à '+clockTime(Math.min(...times)))
+  if(card.finishedAt!=null)timing.push('Fin à '+clockTime(card.finishedAt))
+  $('roundTimes').textContent=timing.join(' · ')
   $('score').textContent=scoreText(card)
   $('summary').textContent=played.length+' / '+card.holes.length+' trous'
   $('scoreTitle').textContent=card.done?'Partie terminée':'Carte de score'
@@ -680,11 +706,12 @@ function renderCard(){
       if(expanded)$('shots').scrollIntoView({block:'nearest'})
     })
     b.className='scoreRow'
-    cardLine(b,[i+1,h.par||'—',n||'—',holeResult(h.par,n),jump?'→':open?'−':'+'])
+    const time=clockTime(firstShotTime(h))
+    cardLine(b,[i+1,h.par||'—',n||'—',holeResult(h.par,n),time,jump?'→':open?'−':'+'])
     if(n && h.par)b.dataset.result=n<h.par?'under':n===h.par?'par':'over'
     if(!jump)b.setAttribute('aria-expanded',String(open))
     b.setAttribute('aria-label',jump?'Aller au trou '+(i+1):
-      'Trou '+(i+1)+', par '+h.par+', '+strokes(n)+', '+holeResult(h.par,n)+', détail des coups')
+      'Trou '+(i+1)+', par '+h.par+', '+strokes(n)+', '+holeResult(h.par,n)+(time==='—'?'':', premier coup à '+time)+', détail des coups')
     if(open)renderShots($('holes'),h,i)
   })
   $('cardTotals').replaceChildren()
@@ -746,7 +773,7 @@ async function renderShotMap(){
     entry.dataset.shot=i
     entry.disabled=!s.point
     const accuracy=s.accuracy!=null?'± '+Math.ceil(s.accuracy)+' m':'GPS'
-    cardLine(entry,[i+1,shotLabel(s),s.point?accuracy:'Sans GPS'])
+    cardLine(entry,[i+1,shotLabel(s),clockTime(s.time,true),s.point?accuracy:'Sans GPS'])
   })
   if(h.score>h.shots.length)$('shotLegend').append(strokes(h.score-h.shots.length)+' sans détail')
   if(!located.length || !await loadLeaflet('shotNotice'))return
@@ -790,6 +817,7 @@ $('cardButton').onclick=()=>openCard(round)
 $('finish').onclick=()=>{
   if(card.done || !total(card))return
   stopRefinement()
+  card.finishedAt=Date.now()
   card.done=true
   expanded=false
   save(card)

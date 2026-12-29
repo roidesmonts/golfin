@@ -40,6 +40,8 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     await mobile.click('#rounds')
     await mobile.locator('#list article > button').first().click()
     assert.equal(await mobile.textContent('#score'),'15 coups · +2')
+    assert.equal(await mobile.textContent('#roundTimes'),'')
+    assert.equal(await mobile.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),'—')
     await mobile.locator('#holes .scoreRow').first().click()
     assert.match(await mobile.textContent('#shots'),/2 coups sans détail/)
     await mobile.click('#scorecard .close')
@@ -91,6 +93,7 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     await mobile.click('#confirmEnd')
     assert.equal((await putted).status(),200)
     const hole=(await (await mobile.request.get('/api/parties')).json()).cards[0].holes[0]
+    assert.ok(hole.validatedAt>=hole.shots[0].time)
     assert.equal(hole.shots[1].incident,'lost')
     assert.equal(hole.shots[2].firstPuttRange,'over6')
     assert.equal(hole.shots[2].firstPuttM,undefined)

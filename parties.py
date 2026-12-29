@@ -33,6 +33,7 @@ class Shot(Model):
 
 
 class Hole(Model):
+    validatedAt: int | None = Field(default=None, ge=0, le=8640000000000000)
     par: int | None = Field(default=None, ge=3, le=6)
     way: int | None = None
     green: tuple[float, float] | None = None
@@ -48,6 +49,7 @@ class Card(Model):
     name: str = Field(min_length=1, max_length=60)
     date: int = Field(ge=0, le=8640000000000000)
     index: int = Field(ge=0)
+    finishedAt: int | None = Field(default=None, ge=0, le=8640000000000000)
     done: bool = False
     manual: bool = False
     courseId: str | None = Field(default=None, min_length=1, max_length=64)
