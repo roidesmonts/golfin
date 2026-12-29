@@ -71,8 +71,32 @@
 <dialog id="plan" aria-labelledby="planTitle">
 <button class="close" aria-label="Fermer">×</button>
 <h3 id="planTitle">Lac au Duc · Ploërmel</h3>
-<div class="row planControls"><label for="tee">Départ</label><select id="tee"></select><strong id="planTotal"></strong></div>
-<div class="row planSummary"><strong id="planHole"></strong><span id="planLength"></span></div>
+<div class="mapTabs" role="group" aria-label="Vue du parcours">
+<button id="overview">Plan</button><button id="detail">Détail</button><button id="colors">Couleurs</button>
+</div>
+<div class="row planControls"><label for="tee">Départ</label><i id="teeDot"></i><select id="tee"></select><strong id="planTotal"></strong></div>
+<div class="row planSummary"><button id="planPrev" aria-label="Voir le trou précédent">‹</button><strong id="planHole"></strong><span id="planLength"></span><button id="planNext" aria-label="Voir le trou suivant">›</button></div>
+<section id="holeDetail" hidden>
+<div class="mapTabs" id="focusMap" role="group" aria-label="Zoom sur le trou">
+<button data-focus="all">Entier</button><button data-focus="start">Départ</button><button data-focus="middle">Milieu</button><button data-focus="green">Green</button>
+</div>
+<div class="aerial">
+<canvas id="holePhoto" role="img" aria-label="Vue aérienne du trou, départ en bas et green en haut"></canvas>
+<button id="overlays" aria-pressed="true">Repères</button>
+<p id="mapLoading" role="status">Chargement de la vue aérienne…</p>
+</div>
+<div class="mapKey"><span>Départs</span><span>Bunkers</span><span>Green</span></div>
+<small>Les arbres sont visibles sur la photo. Les contours sont indicatifs. Les boules de départ peuvent changer de place.</small>
+<small>© <a href="https://geoservices.ign.fr/bdortho" target="_blank" rel="noopener noreferrer">IGN · Géoplateforme</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap · ODbL</a> · <a href="/static/lac-detail.json" download>Données</a></small>
+</section>
+<section id="colorGuide" hidden>
+<h3>Quel départ choisir ?</h3>
+<p>Les boules de même couleur délimitent ton départ. Au Lac au Duc, le blanc donne le parcours le plus long et l’orange le plus court.</p>
+<div class="teeRow"><b>Départ</b><b id="colorHole">Trou</b><b id="colorTotal">Total</b></div>
+<div id="teeChoices"></div>
+<p>Touche une couleur pour la choisir. En loisir, choisis une longueur adaptée à ta mise en jeu. Le violet et l’orange sont des départs avancés.</p>
+<a target="_blank" rel="noopener noreferrer" href="https://www.ffgolf.org/golf-amateur/niveau2/les-departs-recommandes">Conseils de la FFGolf ↗</a>
+</section>
 <div class="planGrid">
 <div id="planHoles" aria-label="Aperçu des trous"></div>
 <div id="planMap">

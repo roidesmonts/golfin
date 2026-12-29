@@ -143,3 +143,30 @@ a{color:inherit}
  #planButton svg{display:none}
  #planHoles button{font-size:12px}
 }
+.mapTabs{display:flex;padding:3px;border-radius:13px;background:var(--paper);margin:10px 0}
+.mapTabs button{flex:1;min-height:38px;border-radius:10px;font-size:14px}
+.mapTabs button[aria-pressed=true]{background:var(--forest);color:white}
+.planSummary{padding:0 3px;gap:4px}
+.planSummary button{color:white;width:40px;height:40px;font-size:26px}
+.planControls{gap:7px;margin:8px 0}
+#teeDot,.teeRow i,.mapKey span:before{display:inline-block;width:14px;height:14px;border:1px solid #0003;border-radius:50%;background:var(--tee);content:'';vertical-align:middle}
+.teeRow{display:grid;grid-template-columns:1.15fr 1fr 1fr;width:100%;text-align:right;padding:10px 7px;font-size:14px;border-radius:9px}
+.teeRow>:first-child{text-align:left}
+.teeRow i{margin-right:6px}
+.teeRow[aria-pressed=true]{background:var(--forest);color:white}
+#colorGuide,#holeDetail{margin:12px 0}
+#colorGuide a,#holeDetail a{color:var(--forest);font-size:13px}
+#holeDetail small{display:block;font-size:12px;margin:6px 0}
+.aerial{position:relative;max-width:min(100%,max(174px,calc((100dvh - 372px)*.69)));margin:auto}
+#holePhoto{display:block;width:100%;aspect-ratio:760/1100;background:var(--forest);border-radius:14px}
+#overlays{position:absolute;top:7px;right:7px;background:#fff;color:var(--forest);padding:9px;border-radius:12px;font-size:12px}
+#overlays[aria-pressed=true]{background:var(--forest);color:white}
+#mapLoading{position:absolute;top:42%;text-align:center;color:white;width:100%}
+.mapKey{display:flex;justify-content:space-evenly;font-size:13px;font-weight:bold;margin:8px 0;--tee:#69e7ff}
+.mapKey span:before{margin-right:4px}
+.mapKey span:nth-child(2){--tee:#ffb735}
+.mapKey span:last-child{--tee:#c9ff54}
+@media(max-width:360px){.mapTabs button{font-size:13px}.planControls select{padding:7px}}
+#plan:has(#holeDetail:not([hidden])){padding:12px}
+#plan:has(#holeDetail:not([hidden])) .mapTabs{margin:6px 0}
+#plan:has(#holeDetail:not([hidden])) .planControls{margin:5px 0}
