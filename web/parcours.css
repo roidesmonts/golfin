@@ -115,3 +115,31 @@ a{color:inherit}
 #holes button:disabled{opacity:1}
 @media(min-width:530px){#pastScores{grid-template-columns:repeat(9,1fr)}}
 @media(max-width:390px){#archive{padding:18px 12px}#palette button{font-size:12px}}
+.courseName{margin-right:auto}
+#teeLength{font-size:13px;font-weight:600;color:#42675d}
+#plan{padding:18px;max-width:min(96vw,480px)}
+#plan h3{margin-right:28px}
+.planControls{margin:12px 0}
+.planControls label{margin:0}
+.planControls select{margin-right:auto;font-size:16px;padding:9px}
+.planSummary{padding:8px 12px;border-radius:12px;background:var(--forest);color:white}
+#planLength{font-weight:bold;color:var(--lime)}
+.planGrid{display:grid;grid-template-columns:30% 1fr;gap:8px;margin:10px 0}
+#planMap{position:relative;overflow:hidden;border-radius:14px;background:var(--paper);aspect-ratio:345/717;width:100%;max-width:clamp(185px,29dvh,280px);margin:auto}
+#planImage{position:absolute;height:100%;width:auto;right:0;max-width:none}
+#planMap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#planLine{fill:none;stroke:#003b30;stroke-width:6;stroke-linecap:round;stroke-dasharray:9 11}
+#planStart,#planGreen{fill:var(--lime);stroke:var(--forest);stroke-width:5}
+#planGreen{fill:none;stroke:#b52f16}
+#planHoles{display:grid;grid-template-rows:repeat(9,1fr);gap:3px}
+#planHoles button{background:var(--paper);font-size:13px;border-radius:9px;min-height:40px;gap:5px}
+#planHoles b{width:20px}
+#planHoles button[aria-pressed=true]{background:var(--forest);color:var(--lime)}
+#plan footer a{color:var(--forest);font-size:13px}
+@media(max-width:370px){
+ #plan{padding:12px}
+ #play .heading .pill{padding-inline:9px;gap:4px;font-size:13px}
+ #name{font-size:17px}
+ #planButton svg{display:none}
+ #planHoles button{font-size:12px}
+}

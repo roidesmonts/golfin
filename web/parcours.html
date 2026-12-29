@@ -15,7 +15,8 @@
 <main>
 <p role="alert" id="error"></p>
 <section id="play">
-<div class="row heading"><h1 id="name">Lac au Duc</h1>
+<div class="row heading"><div class="courseName"><h1 id="name">Lac au Duc</h1><span id="teeLength"></span></div>
+<button id="planButton" class="pill" aria-label="Plan du parcours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>Plan</button>
 <button id="rounds" class="pill"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Mes parties</button></div>
 <section id="range" aria-label="Télémètre">
 <svg class="terrain" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
@@ -67,6 +68,21 @@
 </section>
 </section>
 </main>
+<dialog id="plan" aria-labelledby="planTitle">
+<button class="close" aria-label="Fermer">×</button>
+<h3 id="planTitle">Lac au Duc · Ploërmel</h3>
+<div class="row planControls"><label for="tee">Départ</label><select id="tee"></select><strong id="planTotal"></strong></div>
+<div class="row planSummary"><strong id="planHole"></strong><span id="planLength"></span></div>
+<div class="planGrid">
+<div id="planHoles" aria-label="Aperçu des trous"></div>
+<div id="planMap">
+<img id="planImage" alt="Plan des neuf trous du Lac au Duc, du club-house au sud jusqu’au lac à l’ouest">
+<svg viewBox="270 0 345 717" aria-hidden="true"><path id="planLine"/><circle id="planGreen" r="15"/><circle id="planStart" r="12"/></svg>
+</div>
+</div>
+<footer class="row"><a href="https://bluegreen.fr/lac-au-duc-18-t-recto/" target="_blank" rel="noopener noreferrer">Plan Bluegreen ↗</a>
+<a href="https://bluegreen.fr/lac-au-duc-18-t-verso/" target="_blank" rel="noopener noreferrer">Carte officielle ↗</a></footer>
+</dialog>
 <dialog id="library">
 <button class="close" aria-label="Fermer">×</button>
 <h3>Mes parties</h3>

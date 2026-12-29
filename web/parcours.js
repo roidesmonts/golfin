@@ -167,10 +167,66 @@ for(const [reason,label] of Object.entries(incidents)){
     save()
   }).className='pill'
 }
+// Carte Bluegreen du Lac au Duc, recto et verso liés dans le plan.
+// Les positions sur le dessin sont en pixels et ne servent jamais au GPS.
+const teeLengths={
+  Blanc:[361,272,123,544,327,323,345,150,476],
+  Jaune:[354,267,118,525,323,317,322,144,456],
+  Bleu:[305,230,104,460,278,268,271,127,400],
+  Rouge:[298,223,100,443,272,262,263,122,391],
+  Violet:[250,205,80,380,272,262,263,115,310],
+  Orange:[110,90,70,220,148,228,143,88,220]
+}
+const planPaths=[
+  [[364,586],[378,539],[394,450]],[[433,447],[405,539]],
+  [[449,508],[469,474]],[[501,451],[508,343],[510,253]],
+  [[514,166],[505,117],[501,53]],[[455,92],[449,152],[473,195]],
+  [[470,305],[466,365],[457,419]],[[430,383],[401,416]],
+  [[368,446],[339,531],[313,631]]
+]
+const tee=$('tee')
+for(const name of Object.keys(teeLengths))tee.add(new Option(name,name))
+tee.value=Object.hasOwn(teeLengths,previousView.tee)?previousView.tee:'Jaune'
+let previewHole=0
+function renderPlan(){
+  const lengths=teeLengths[tee.value]
+  const lap=round.index>=9?9:0
+  $('planHole').textContent='Trou '+(lap+previewHole+1)+' · Par '+ploermel[previewHole].par
+  $('planLength').textContent=lengths[previewHole]+' m'
+  $('planTotal').textContent=lengths.reduce((sum,n)=>sum+n,0)*round.holes.length/9+' m'
+  Array.from($('planHoles').children).forEach((b,i)=>{
+    b.firstElementChild.textContent=lap+i+1
+    b.lastElementChild.textContent=lengths[i]+' m'
+    b.setAttribute('aria-label','Aperçu trou '+(lap+i+1)+', '+lengths[i]+' m')
+    b.setAttribute('aria-pressed',String(i===previewHole))
+  })
+  const path=planPaths[previewHole]
+  $('planLine').setAttribute('d','M'+path.join(' L'))
+  for(const [id,[x,y]] of [['planStart',path[0]],['planGreen',path.at(-1)]]){
+    $(id).setAttribute('cx',x)
+    $(id).setAttribute('cy',y)
+  }
+}
+function openPlan(i=round.index%9){
+  previewHole=i
+  if(!$('planImage').hasAttribute('src'))$('planImage').src='/static/lac-au-duc.jpg'
+  if(!$('planHoles').children.length)planPaths.forEach((_,n)=>{
+    const b=button('planHoles','',()=>{previewHole=n;renderPlan()})
+    b.append(document.createElement('b'),document.createElement('span'))
+  })
+  renderPlan()
+  $('plan').showModal()
+}
+$('planButton').onclick=()=>openPlan()
+tee.onchange=()=>render()
 function render(){
   if(isStats){renderStats();return}
   const h=current()
   $('name').textContent=round.name===lac.name?'Lac au Duc':round.name
+  const localCourse=round.name===lac.name || h.way===ploermel[round.index%9].way
+  $('planButton').hidden=!localCourse
+  $('teeLength').textContent=localCourse?tee.value+' · '+teeLengths[tee.value][round.index%9]+' m':''
+  if($('plan').open)renderPlan()
   $('hole').textContent='Trou '+(round.index+1)
   $('par').textContent=h.par?'Par '+h.par:''
   $('prev').disabled=round.done || round.index===0
@@ -632,7 +688,8 @@ window.addEventListener('pagehide',pauseGPS)
 window.addEventListener('pageshow',startGPS)
 
 function courseView(){
-  const view={id:round.id,index:round.index,empty:!round.version}
+  const view={id:round.id,index:round.index,empty:!round.version,tee:tee.value}
+  if($('plan').open)view.previewHole=previewHole
   if($('archive').open){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
       editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}
@@ -642,7 +699,8 @@ function courseView(){
   return view
 }
 function restoreCourse(view){
-  if(view.dialog==='archive' && view.editor){
+  if(view.dialog==='plan' && !$('planButton').hidden)openPlan(planPaths[view.previewHole]?view.previewHole:round.index%9)
+  else if(view.dialog==='archive' && view.editor){
     editPast(view.editor.editing?view.editor.draft:null,view.editor)
   }else if(view.dialog==='library'){
     $('template').value=view.size==='18'?'18':'9'
