@@ -83,7 +83,7 @@ async function syncRounds(refresh=false){
     }
     if(storage==='browser')return
     for(const card of rounds){
-      if(card.version===card.confirmed)continue
+      if(card.test || card.version===card.confirmed)continue
 
       const {confirmed,...snapshot}=card
       const response=await fetch('/api/parties'+(confirmed?'?previous='+confirmed:''),{
@@ -118,7 +118,8 @@ function button(parent, label, action) {
   b.type = 'button'
   b.textContent = label
   b.onclick = action
-  $(parent).append(b)
+  const container=typeof parent==='string'?$(parent):parent
+  container.append(b)
   return b
 }
 const holeScore=h=>h.score??h.shots.length
@@ -310,9 +311,10 @@ function render(){
   if(isStats){renderStats();return}
   const h=current()
   $('name').textContent=round.name===lac.name?'Lac au Duc':round.name
-  const localCourse=round.name===lac.name || h.way===ploermel[round.index%9].way
+  const localCourse=!round.test && (round.name===lac.name || h.way===ploermel[round.index%9].way)
+  document.querySelector('.edges').hidden=!!round.test
   $('planButton').hidden=!localCourse
-  $('teeLength').textContent=localCourse?tee.value+' · '+teeLengths[tee.value][round.index%9]+' m':''
+  $('teeLength').textContent=localCourse?tee.value+' · '+teeLengths[tee.value][round.index%9]+' m':round.test?'Test · Hors stats':''
   if($('plan').open)renderPlan()
   $('hole').textContent='Trou '+(round.index+1)
   $('par').textContent=h.par?'Par '+h.par:''
@@ -479,30 +481,140 @@ $('edit').onclick=()=>{
   $('scorecard').close()
   editPast(card)
 }
+const coursesKey='golfin.tests.v1'
+let courses=[],design
+try{
+  courses=JSON.parse(localStorage.getItem(coursesKey)||'[]')
+  if(!Array.isArray(courses))throw Error()
+}catch{
+  courses=[]
+  $('newCourse').disabled=true
+  $('newCourse').textContent='Parcours tests illisibles sur cet appareil'
+}
 function renderList(){
   $('list').replaceChildren()
-  rounds.slice().sort((a,b)=>b.date-a.date).forEach(r=>{
-    const b=button('list',dateOf(r)+' · '+scoreText(r),()=>openCard(r))
+  if(!rounds.length)$('list').textContent='Aucune partie enregistrée.'
+  rounds.slice().sort((a,b)=>Number(!!a.done)-Number(!!b.done)||b.date-a.date).forEach(r=>{
+    const row=document.createElement('article')
+    const b=button(row,r.name+(r.test?' · Test':''),()=>openCard(r))
     const info=document.createElement('small')
-    info.textContent=r.name+' · '+r.holes.length+' trous'+(r.done?'':' · En cours')
+    info.textContent=dateOf(r)+' · '+holeCount(r)+' · '+scoreText(r)+(r.done?'':' · Trou '+(r.index+1))
     b.append(info)
+    const actions=document.createElement('div')
+    actions.className='row'
+    if(!r.done)button(actions,'Reprendre',()=>{
+      round=r
+      $('library').close()
+      render()
+    })
+    button(actions,'Modifier',()=>editPast(r))
+    row.append(actions)
+    $('list').append(row)
   })
 }
-function openLibrary(){
-  renderList()
-  $('library').showModal()
+const holeCount=c=>c.holes.length+(c.holes.length===1?' trou':' trous')
+const chosenCourse=()=>courses.find(c=>c.id===$('courseChoice').value)
+function showChoice(){
+  const c=chosenCourse()
+  $('template').hidden=!!c
+  $('testInfo').hidden=!c
+  $('testSummary').textContent=c?holeCount(c)+' · Sur cet appareil · Hors stats':''
 }
-$('rounds').onclick=openLibrary
+$('courseChoice').onchange=showChoice
+function openLibrary(id=round.test?round.courseId:''){
+  const choice=$('courseChoice')
+  choice.replaceChildren(new Option(lac.name,''))
+  for(const c of courses)choice.add(new Option(c.name+' · Test',c.id))
+  choice.value=courses.some(c=>c.id===id)?id:''
+  showChoice()
+  renderList()
+  $('library').show()
+  window.scrollTo(0,0)
+}
+$('rounds').onclick=()=>openLibrary()
+$('courseTab').onclick=e=>{
+  if(isStats)return
+  e.preventDefault()
+  openLibrary()
+}
 $('create').onsubmit=e=>{
   e.preventDefault()
-  round=newRound(lac.name,Number($('template').value),lac)
+  const c=chosenCourse()
+  round=c?newRound(c.name,c.holes.length,c):newRound(lac.name,Number($('template').value),lac)
+  if(c)Object.assign(round,{test:true,courseId:c.id})
   $('library').close()
   save()
 }
 
+const blankTarget=()=>({par:3,green:null})
+function editCourse(c){
+  design=c?structuredClone(c):{id:crypto.randomUUID(),name:'Jardin',holes:[blankTarget()]}
+  $('courseName').value=design.name
+  $('designError').textContent=''
+  renderTargets()
+  $('designer').showModal()
+  showGPS()
+}
+$('newCourse').onclick=()=>editCourse()
+$('modifyCourse').onclick=()=>editCourse(chosenCourse())
+$('addTarget').onclick=()=>{
+  design.holes.push(blankTarget())
+  renderTargets()
+  $('addTarget').scrollIntoView({block:'nearest'})
+}
+$('removeTarget').onclick=()=>{
+  design.holes.pop()
+  renderTargets()
+}
+function renderTargets(){
+  $('targets').replaceChildren()
+  design.holes.forEach((h,i)=>{
+    const row=document.createElement('div')
+    row.className='row'
+    const par=document.createElement('select')
+    par.setAttribute('aria-label','Par du trou '+(i+1))
+    for(const n of [3,4,5])par.add(new Option('Par '+n,n))
+    par.value=h.par
+    par.onchange=()=>h.par=Number(par.value)
+    const mark=button(row,h.green?'✓ Replacer ici':'Ici',()=>{
+      if(!freshPosition()){
+        $('designError').textContent='Position indisponible. '+gpsMessage
+        return
+      }
+      const {latitude,longitude}=position.coords
+      h.green=[latitude,longitude]
+      $('designError').textContent=''
+      renderTargets()
+    })
+    mark.className=h.green?'pill marked':'pill'
+    row.prepend('T'+(i+1),par)
+    $('targets').append(row)
+  })
+  $('removeTarget').disabled=design.holes.length===1
+  $('addTarget').disabled=design.holes.length===18
+}
+$('courseForm').onsubmit=e=>{
+  e.preventDefault()
+  const missing=design.holes.findIndex(h=>!h.green)
+  if(missing!==-1){
+    $('designError').textContent='Place le green du trou '+(missing+1)+' pour continuer.'
+    return
+  }
+  design.name=$('courseName').value.trim()
+  const updated=[design,...courses.filter(c=>c.id!==design.id)]
+  try{localStorage.setItem(coursesKey,JSON.stringify(updated))}
+  catch{
+    $('designError').textContent='Enregistrement impossible sur cet appareil.'
+    return
+  }
+  courses=updated
+  $('designer').close()
+  openLibrary(design.id)
+}
+
 function renderPutting(){
   const ranges=puttRanges.map(r=>({...r,holes:0,total:0,one:0,three:0}))
-  for(const r of rounds)for(const h of r.holes){
+  for(const r of rounds.filter(r=>!r.test))for(const h of r.holes){
     const range=puttRange(firstPutt(h))
     const group=ranges.find(g=>g.id===range)
     if(!group)continue
@@ -531,7 +643,7 @@ function renderStats(){
   renderPutting()
   const groups=new Map()
   let n=0
-  for(const r of rounds)for(const h of r.holes)h.shots.forEach((s,i)=>{
+  for(const r of rounds.filter(r=>!r.test))for(const h of r.holes)h.shots.forEach((s,i)=>{
     const name=clubName(s.club)
     if(name==='Pénalité')return
     const group=groups.get(name)||{count:0,sum:0,measures:0,incidents:{}}
@@ -581,8 +693,17 @@ function editPast(card, saved){
     draft.holes.forEach(h=>h.score=h.shots.length||null)
   }
   $('pastName').textContent=draft.name
-  draft.manual=true
-  draft.done=true
+  if(!card){
+    draft.manual=true
+    draft.done=true
+  }
+  $('clubHint').textContent=draft.done?'Clubs facultatifs · Touche un club ajouté pour le retirer.':'Ajoute ou retire les clubs pour corriger le score de la partie en cours.'
+  $('pastSize').querySelector('[data-test]')?.remove()
+  if(draft.test){
+    const option=new Option(holeCount(draft),draft.holes.length)
+    option.dataset.test=''
+    $('pastSize').prepend(option)
+  }
   $('pastTitle').textContent=card?'Modifier la partie':'Partie passée'
   $('pastDate').max=dayString(new Date())
   $('pastDate').value=saved?.date ?? (card?dayString(new Date(card.date)):'')
@@ -603,6 +724,7 @@ function buildScores(){
     const label=document.createElement('label')
     label.textContent='T'+(i+1)+(hole.par?' · P'+hole.par:'')
     const input=document.createElement('input')
+    input.readOnly=!draft.done
     input.inputMode='numeric'
     input.type='text'
     input.maxLength=2
@@ -628,6 +750,11 @@ function updateTotals(){
   $('pastError').textContent=''
 }
 function selectPast(i){
+  if(!draft.done){
+    const h=draft.holes[i]
+    h.score=h.shots.length||null
+    $('pastScores').querySelectorAll('input')[i].value=h.score??''
+  }
   selected=i
   const h=draft.holes[i]
   $('pastHole').textContent='Clubs · Trou '+(i+1)
@@ -652,7 +779,7 @@ $('pastNext').onclick=()=>selectPast(selected+1)
 for(const club of [...clubs,'Putter','Pénalité']){
   button('palette',club,()=>{
     const h=draft.holes[selected]
-    if(h.shots.length>=(h.score??99)){
+    if(h.shots.length>=(draft.done?(h.score??99):99)){
       $('pastError').textContent='Tous les coups de ce trou sont déjà renseignés.'
       return
     }
@@ -670,7 +797,7 @@ $('pastForm').onsubmit=e=>{
     $('pastError').textContent='Vérifie le score du trou '+(wrong+1)+' et les clubs saisis.'
     return
   }
-  if(!holes.some(h=>h.score)){
+  if(draft.done && !holes.some(h=>h.score)){
     $('pastError').textContent='Renseigne au moins un score.'
     return
   }
@@ -687,8 +814,9 @@ $('pastForm').onsubmit=e=>{
     draft.manual=false
     holes.forEach(h=>delete h.score)
   }
+  else if(draft.done)draft.manual=true
   draft.holes=holes
-  draft.index=holes.findIndex(holeScore)
+  if(draft.done)draft.index=holes.findIndex(holeScore)
   $('archive').close()
   if(round.id===draft.id)round=draft.manual?newRound(lac.name,9,lac):draft
   save(draft)
@@ -734,6 +862,7 @@ function mappedGreen() {
   return ploermel.find(h=>h.way===current().way)
 }
 function showGPS(){
+  $('fix').textContent=freshPosition()?'Précision GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
   const meters=distanceToGreen()
   const mapped=mappedGreen()
   const range=mapped && meters!=null && meters<3000 ? edges(mapped.outline,mapped.green,meters) : null
@@ -780,7 +909,11 @@ function courseView(){
   if($('archive').open){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
       editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}
-  }else if($('library').open)view.size=$('template').value
+  }else if($('library').open){
+    view.size=$('template').value
+    view.courseId=$('courseChoice').value
+    if($('designer').open)view.design={...design,name:$('courseName').value}
+  }
   else if($('scorecard').open)view.card={id:card.id,index:cardIndex}
   else if($('ending').open)view.ending=ending
   return view
@@ -791,12 +924,14 @@ function restoreCourse(view){
     editPast(view.editor.editing?view.editor.draft:null,view.editor)
   }else if(view.dialog==='library'){
     $('template').value=view.size==='18'?'18':'9'
-    openLibrary()
+    openLibrary(view.courseId)
+    if(view.design)editCourse(view.design)
   }else if(view.dialog==='scorecard' && view.card){
     const r=rounds.find(r=>r.id===view.card.id)||round
     openCard(r,r.holes[view.card.index]?view.card.index:r.index)
   }else if(view.dialog==='incidentDialog')openIncident()
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
+  else if(!view.id && !view.empty && !round.version)openLibrary()
 }
 function setupTopics(previous){
   const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges',scoring:'showScoring'}

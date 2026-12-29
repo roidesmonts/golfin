@@ -42,7 +42,7 @@ dialog .primary{margin-top:12px;width:100%}
 #create{margin:18px 0 12px}
 #create .primary{margin:0;white-space:nowrap}
 select{font:inherit;padding:12px}
-#list{margin:14px 0;max-height:42dvh;overflow:auto}
+#list{margin:14px 0}
 #list button{width:100%;display:block;white-space:normal;text-align:left;border-radius:14px;margin:6px 0}
 #list small{display:block;color:var(--muted)}
 #warning{color:#a6361e}
@@ -170,3 +170,29 @@ a{color:inherit}
 #plan:has(#holeDetail:not([hidden])){padding:12px}
 #plan:has(#holeDetail:not([hidden])) .mapTabs{margin:6px 0}
 #plan:has(#holeDetail:not([hidden])) .planControls{margin:5px 0}
+
+#library{position:relative;inset:auto;max-width:100%;margin:18px auto;padding:clamp(14px,4vw,25px)}
+#library h1{font-size:27px}
+#launch{background:var(--forest);color:white;padding:18px;border-radius:20px;margin:18px 0 22px}
+#launch select{min-width:0;max-width:100%;font-size:16px}
+#courseChoice{width:100%;margin:12px 0}
+#launch #create{margin:0 0 10px;gap:8px}
+#create .primary{padding:14px 10px}
+#launch button:not(.primary){color:var(--lime);padding:9px 0}
+#newCourse{width:100%;border-top:1px solid #ffffff36}
+#testInfo,#designer p,#fix{font-size:14px}
+#designer{padding:20px}
+#designer label{display:block;margin-top:12px}
+#targets .row{padding:10px 0;border-bottom:1px solid var(--line);gap:5px;font-size:14px}
+#targets select{padding:9px}
+#targets .marked{background:#e2fac0}
+#targets{margin:6px 0 14px}
+#designError{color:#a6361e}
+#list article{border-top:1px solid var(--line);padding:10px 0}
+#list article button{border:0;margin:0;padding:7px 0;overflow-wrap:anywhere}
+#list article .row{justify-content:flex-start}
+#list article .row button{width:auto;padding:10px 16px;background:var(--paper);border-radius:24px}
+#list article .row button:first-child:not(:only-child){background:var(--lime)}
+#list small{font-weight:400;margin-top:3px}
+#pastName,#cardName{overflow-wrap:anywhere}
+#library[open] ~ #play{display:none!important}

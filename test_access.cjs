@@ -21,6 +21,7 @@ test('Connexion privée, persistance, refus API et déconnexion',async()=>{
     await page.waitForSelector('text=Mot de passe incorrect')
     await page.fill('[name=code]',process.env.GOLFIN_PASSWORD)
     await page.click('button')
+    await page.click('#library .close')
     await page.waitForSelector('#gpsStatus')
     const state=await context.storageState()
     const cookie=state.cookies.find(c=>c.name==='__Host-golfin')
