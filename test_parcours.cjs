@@ -460,7 +460,12 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     await p.click('#morePutt')
     assert.match(await p.textContent('#endTitle'),/Par 3/)
     assert.match(await p.textContent('#endScore'),/Birdie/)
-    await p.click('#confirmEnd')
+    await p.evaluate(()=>{
+      const now=Date.now
+      const end=current().shots[0].time+325000
+      Date.now=()=>end
+      try{document.getElementById('confirmEnd').click()}finally{Date.now=now}
+    })
     await p.locator('#quickClubs button').nth(2).click()
     await p.locator('#quickClubs button').last().click()
     await p.click('#endHole')
@@ -478,21 +483,23 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
       clockTime(null)
     ]),['10:05:07','11:05','—'])
     assert.match(await p.textContent('#roundTimes'),/^Premier coup à \d\d:\d\d$/)
-    assert.match(await p.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),/^\d\d:\d\d$/)
+    assert.equal(await p.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),'05:25')
+    assert.deepEqual(await p.evaluate(()=>[
+      holeDuration({shots:[{club:'Fer 8',time:1000}]}),
+      holeDuration({shots:[],validatedAt:3000}),
+      holeDuration({shots:[{club:'Driver',time:2000}],validatedAt:1000}),
+      holeDuration({shots:[{club:'Sand wedge',time:1000},{club:'Fer 5',time:60000}],validatedAt:91000})
+    ]),[null,null,null,90])
     assert.equal(await p.locator('#shots').count(),0)
     assert.deepEqual(await p.locator('#holes .scoreRow span:nth-child(4)').allTextContents(),['Birdie','Bogey'])
     assert.equal(await p.textContent('#score'),'6 coups · Par')
     await p.locator('#holes .scoreRow').first().click()
     assert.match(await p.textContent('#shots'),/Fer 5/)
-    const shotTime=await p.locator('.shotLine span:first-child').first().textContent()
-    assert.match(shotTime,/^\d\d:\d\d:\d\d$/)
-    assert.equal(await p.locator('.shotLine span:first-child').last().textContent(),'—')
     assert.match(await p.textContent('#shots'),/Trou validé à/)
     await p.click('#showShotMap')
     await p.waitForSelector('#shotMap .shotPin')
     assert.equal(await p.locator('#shotMap .shotPin').count(),1)
     assert.match(await p.textContent('#shotLegend'),/Sans GPS/)
-    assert.equal(await p.locator('#shotLegend span:nth-child(3)').first().textContent(),shotTime)
     await p.selectOption('#shotHole','1')
     await p.locator('#shotLegend button').nth(1).click()
     await p.reload()
@@ -505,6 +512,7 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     await p.reload()
     await p.waitForSelector('#backToGames')
     assert.equal(await p.textContent('#scoreTitle'),'Partie terminée')
+    assert.equal(await p.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),'05:25')
     assert.match(await p.textContent('#roundTimes'),/Fin à \d\d:\d\d/)
     assert.equal(await p.isVisible('#finish'),false)
     await p.click('#backToGames')
