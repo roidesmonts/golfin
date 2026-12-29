@@ -15,13 +15,12 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     const sync=page.waitForResponse('**/api/parties')
     await page.click('button.primary')
     assert.equal((await sync).status(),200)
-    await page.click('#library .close')
+    await page.click('#gamesTab')
     return page
   }
   try{
     const p=await connect()
     for(let i=1;i<=4;i++){
-      await p.click('#rounds')
       await p.click('#past')
       await p.fill('#pastDate','2025-05-0'+i)
       if(i===4)await p.selectOption('#pastSize','18')
@@ -37,7 +36,6 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
       await p.click("#scorecard .close")
     }
     const mobile=await connect()
-    await mobile.click('#rounds')
     await mobile.locator('#list article > button').first().click()
     assert.equal(await mobile.textContent('#score'),'15 coups · +2')
     assert.equal(await mobile.textContent('#roundTimes'),'')
@@ -45,7 +43,6 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     await mobile.locator('#holes .scoreRow').first().click()
     assert.match(await mobile.textContent('#shots'),/2 coups sans détail/)
     await mobile.click('#scorecard .close')
-    await mobile.click('#rounds')
     assert.equal(await mobile.locator('#list article > button').count(),4)
     await mobile.locator('#list article > button').last().click()
     await mobile.click('#edit')
@@ -63,7 +60,6 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     assert.deepEqual(corrected.holes[0].shots,[{club:'Fer 8'},{club:'Putter'},{club:'Putter'}])
     assert.equal((await mobile.request.put('/api/parties',{data:{...corrected,version:crypto.randomUUID()}})).status(),409)
     await mobile.click('#scorecard .close')
-    await mobile.click('#rounds')
     await mobile.click('#create button')
     await mobile.waitForSelector('text=GPS ±')
     const recorded=mobile.waitForResponse(r=>r.request().method()==='PUT' && r.request().postDataJSON().holes[0].shots.length===1)
@@ -117,7 +113,7 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     const refresh=p.waitForResponse('**/api/parties')
     await p.reload()
     assert.ok((await (await refresh).json()).deleted.includes(corrected.id))
-    await p.click('#rounds')
+    await p.click('#gamesTab')
     assert.equal(await p.locator('#list article').count(),3)
     assert.equal((await p.request.put('/api/parties',{data:corrected})).status(),410)
     await p.click('#coursesTab')

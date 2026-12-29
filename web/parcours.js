@@ -28,8 +28,9 @@ for(const card of rounds){
 }
 const previousView=resume.state
 const activeCard=()=>rounds.find(r=>!r.done)
-let round = rounds.find(r=>r.id===previousView.id && !r.manual) || activeCard() || newRound(lac.name,9,lac)
-if((round.id===previousView.id || (!round.version && previousView.empty)) && round.holes[previousView.index])round.index=previousView.index
+// Seule une partie explicitement démarrée ou reprise ouvre le télémètre.
+let round=rounds.find(r=>r.id===previousView.id && !r.done && !r.manual)??null
+if(round?.holes[previousView.index])round.index=previousView.index
 const current = () => round.holes[round.index]
 // La copie locale inclut la dernière version confirmée par le serveur.
 // Les modifications restent en attente lors d’une coupure ou sans Turso.
@@ -84,7 +85,6 @@ async function syncRounds(refresh=false){
           if(local===round && local.holes[index])local.index=index
         }
       }
-      if(!round.version && activeCard())round=activeCard()
       cacheRounds()
       render()
     }
@@ -254,7 +254,7 @@ function sketchPosition(x,y){
 let mapPlayer, accuracyRing, photoTransform
 function updatePlanGPS(){
   if(!$('plan').open)return
-  const active=!round.done && !$('library').open && planMode!=='colors'
+  const active=!!round && !round.done && !$('library').open && planMode!=='colors'
   $('planGPS').hidden=!active
   $('playerDot').hidden=true
   $('centerPlayer').hidden=true
@@ -457,6 +457,16 @@ $('planButton').onclick=()=>openPlan()
 tee.onchange=()=>render()
 function render(){
   if(isStats){renderStats();return}
+  if(round?.done){
+    round=null
+    for(const id of ['ending','incidentDialog','plan'])$(id).close()
+    showHomeIfIdle()
+  }
+  $('play').hidden=!round
+  $('library').querySelector('.close').hidden=!round
+  if($('scorecard').open)renderCard()
+  if($('library').open)renderList()
+  if(!round)return
   const h=current()
   $('name').textContent=round.name===lac.name?'Lac au Duc':round.name
   const localCourse=!round.courseId && (round.name===lac.name || h.way===ploermel[round.index%9].way)
@@ -466,16 +476,12 @@ function render(){
   if($('plan').open)renderPlan()
   $('hole').textContent='Trou '+(round.index+1)
   $('par').textContent=h.par?'Par '+h.par:''
-  $('prev').disabled=round.done || round.index===0
-  $('next').disabled=round.done || round.index===round.holes.length-1
+  $('prev').disabled=round.index===0
+  $('next').disabled=round.index===round.holes.length-1
   const last=h.shots.at(-1)
-  $('count').textContent=round.done?scoreText(round):strokes(holeScore(h))+(last?' · '+clubName(last.club):'')
+  $('count').textContent=strokes(holeScore(h))+(last?' · '+clubName(last.club):'')
   $('incident').hidden=!canReport()
-  $('undo').hidden=!last || round.done
-  $('quickClubs').hidden=round.done
-  $('endHole').textContent=round.done?'Nouvelle partie':'Fin du trou →'
-  if($('scorecard').open)renderCard()
-  if($('library').open)renderList()
+  $('undo').hidden=!last
   showGPS()
 }
 // Seul le dernier coup saisi peut être affiné, sans jamais rouvrir cette
@@ -591,7 +597,7 @@ function endHole(saved){
 }
 $('lessPutt').onclick=()=>{ending.putts--;updateEnd()}
 $('morePutt').onclick=()=>{ending.putts++;updateEnd()}
-$('endHole').onclick=()=>round.done?openLibrary():endHole()
+$('endHole').onclick=()=>endHole()
 $('confirmEnd').onclick=()=>{
   stopRefinement()
   const h=current()
@@ -877,9 +883,9 @@ try{
 }
 function discardRounds(ids){
   rounds=rounds.filter(r=>!ids.has(r.id))
-  if(ids.has(round.id)){
+  if(round && ids.has(round.id)){
     stopRefinement()
-    round=activeCard()||newRound(lac.name,9,lac)
+    round=null
     if(!isStats){
       for(const id of ['ending','incidentDialog','plan'])$(id).close()
       if(!$('library').open)openLibrary()
@@ -1008,9 +1014,14 @@ function renderCatalog(){
     $('personalCourses').append(item)
   }
 }
-function openLibrary(id=round.courseId||'',catalog=false){
+function showHomeIfIdle(){
+  if(!isStats && !round && !document.querySelector('dialog[open]'))openLibrary()
+}
+for(const id of ['scorecard','archive','library'])$(id).addEventListener('close',showHomeIfIdle)
+function openLibrary(id=round?.courseId||'',catalog=false){
   stopRefinement()
-  if(round.version)cacheRounds()
+  if(round)cacheRounds()
+  $('library').querySelector('.close').hidden=!round
   const choice=$('courseChoice')
   choice.replaceChildren(new Option(lac.name,''))
   for(const c of courses)choice.add(new Option(c.name,c.id))
@@ -1453,7 +1464,7 @@ $('pastForm').onsubmit=e=>{
   draft.holes=holes
   if(draft.done)draft.index=holes.findIndex(holeScore)
   $('archive').close()
-  if(round.id===draft.id)round=draft.manual?newRound(lac.name,9,lac):draft
+  if(round?.id===draft.id)round=draft.manual?null:draft
   save(draft)
   openCard(draft)
 }
@@ -1499,6 +1510,7 @@ function showGPS(){
     garden.setView(gpsPoint(),20)
   }
   $('fix').textContent=freshPosition()?'Précision GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
+  if(!round)return
   const meters=distanceToGreen()
   const mapped=mappedGreen()
   const radius=current().diameter/2
@@ -1553,7 +1565,7 @@ window.addEventListener('pagehide',leaveGPS)
 window.addEventListener('pageshow',startGPS)
 
 function courseView(){
-  const view={id:round.id,index:round.index,empty:!round.version,preferredTee:tee.value}
+  const view={id:round?.id,index:round?.index,preferredTee:tee.value}
   if($('plan').open)Object.assign(view,{previewHole,planMode,overlays,planId:planCourse?.id})
   if($('archive').open){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
@@ -1569,7 +1581,7 @@ function courseView(){
   return view
 }
 function restoreCourse(view){
-  if(view.dialog==='plan' && !$('planButton').hidden)openPlan(view.previewHole,view)
+  if(round && view.dialog==='plan' && !$('planButton').hidden)openPlan(view.previewHole,view)
   else if(view.dialog==='archive' && view.editor){
     editPast(view.editor.editing?view.editor.draft:null,view.editor)
   }else if(view.dialog==='library'){
@@ -1579,11 +1591,11 @@ function restoreCourse(view){
     if(preview)openPlan(view.previewHole,view,preview)
     else if(view.design)editCourse(view.design,view)
   }else if(view.dialog==='scorecard' && view.card){
-    const r=rounds.find(r=>r.id===view.card.id)||round
-    openCard(r,r.holes[view.card.index]?view.card.index:r.index,view.card)
-  }else if(view.dialog==='incidentDialog')openIncident()
-  else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
-  else if(!view.id && !view.empty && !round.version)openLibrary(undefined,true)
+    const r=rounds.find(r=>r.id===view.card.id)
+    if(r)openCard(r,r.holes[view.card.index]?view.card.index:r.index,view.card)
+  }else if(round && view.dialog==='incidentDialog')openIncident()
+  else if(round && view.dialog==='ending' && view.ending)endHole(view.ending)
+  if(!round && !document.querySelector('dialog[open]'))openLibrary(undefined,!view.id && !view.card)
 }
 function setupTopics(previous){
   const topics={putting:'showPutting',driver:'showDriver',irons:'showIrons',wedges:'showWedges',scoring:'showScoring'}
@@ -1597,7 +1609,6 @@ function setupTopics(previous){
   for(const [name,id] of Object.entries(topics))$(id).onclick=()=>select(name)
   select(Object.hasOwn(topics,previous.topic)?previous.topic:previous.driver?'driver':'putting')
 }
-$('play').hidden=isStats
 $('stats').hidden=!isStats
 const selectedTab=$(isStats?'statsTab':'courseTab')
 selectedTab.classList.add('selected')
