@@ -61,6 +61,7 @@ async function syncRounds(refresh=false){
       storage=data.storage
       // Si la base vient d’être créée, importer aussi les anciennes cartes locales.
       if(storage!=='browser'){
+        if(data.deleted?.length)discardRounds(new Set(data.deleted))
         const ids=new Set(data.cards.map(card=>card.id))
         for(const card of rounds)if(!ids.has(card.id))delete card.confirmed
       }
@@ -89,6 +90,12 @@ async function syncRounds(refresh=false){
       const response=await fetch('/api/parties'+(confirmed?'?previous='+confirmed:''),{
         method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot)
       })
+      if(response.status===410){
+        discardRounds(new Set([card.id]))
+        cacheRounds()
+        render()
+        continue
+      }
       if(response.status===409){
         // Ne pas écraser la carte distante. Conserver les deux pour vérification.
         card.id=crypto.randomUUID()
@@ -491,9 +498,64 @@ try{
   $('newCourse').disabled=true
   $('newCourse').textContent='Parcours tests illisibles sur cet appareil'
 }
+function discardRounds(ids){
+  rounds=rounds.filter(r=>!ids.has(r.id))
+  if(ids.has(round.id)){
+    round=activeCard()||newRound(lac.name,9,lac)
+    if(!isStats){
+      for(const id of ['ending','incidentDialog','plan'])$(id).close()
+      if(!$('library').open)openLibrary()
+    }
+  }
+  if(ids.has(card?.id))$('scorecard').close()
+  if(ids.has(draft?.id))$('archive').close()
+}
+function askDelete(r){
+  const local=r.test || storage==='browser'
+  const version=r.version
+  $('forgetInfo').textContent=r.name+' · '+dateOf(r)+' · '+scoreText(r)+
+    (local?' — Suppression sur cet appareil.':' — Suppression sur tous les appareils.')+' Cette action est définitive.'
+  $('forgetError').textContent=''
+  $('forget').showModal()
+  $('confirmForget').onclick=async()=>{
+    if(r.version!==version || !rounds.includes(r)){
+      $('forgetError').textContent='La carte a changé. Annule et vérifie la liste.'
+      return
+    }
+    if(!local && (syncing || !r.confirmed || r.confirmed!==r.version)){
+      $('forgetError').textContent='Attends la synchronisation, puis réessaie.'
+      syncRounds(true)
+      return
+    }
+    $('confirmForget').disabled=$('cancelForget').disabled=true
+    try{
+      if(!local){
+        const res=await fetch('/api/parties/'+r.id+'?previous='+r.confirmed,{method:'DELETE'})
+        if(res.status===409){
+          $('forgetError').textContent='Carte modifiée ailleurs. Vérifie la nouvelle version avant de supprimer.'
+          syncRounds(true)
+          return
+        }
+        if(!res.ok)throw Error()
+      }
+      discardRounds(new Set([r.id]))
+      cacheRounds()
+      $('forget').close()
+      render()
+      rememberCourse()
+    }catch{
+      $('forgetError').textContent='Suppression non confirmée. Vérifie ta connexion puis réessaie.'
+    }finally{
+      $('confirmForget').disabled=$('cancelForget').disabled=false
+    }
+  }
+}
+$('cancelForget').onclick=()=>$('forget').close()
 function renderList(){
   $('list').replaceChildren()
-  if(!rounds.length)$('list').textContent='Aucune partie enregistrée.'
+  $('activeList').replaceChildren()
+  if(!activeCard())$('activeList').textContent='Aucune partie en cours.'
+  if(!rounds.some(r=>r.done))$('list').textContent='Aucune partie terminée.'
   rounds.slice().sort((a,b)=>Number(!!a.done)-Number(!!b.done)||b.date-a.date).forEach(r=>{
     const row=document.createElement('article')
     const b=button(row,r.name+(r.test?' · Test':''),()=>openCard(r))
@@ -509,7 +571,8 @@ function renderList(){
     })
     button(actions,'Modifier',()=>editPast(r))
     row.append(actions)
-    $('list').append(row)
+    button(actions,'Supprimer',()=>askDelete(r)).className='deleteRound'
+    $(r.done?'list':'activeList').append(row)
   })
 }
 const holeCount=c=>c.holes.length+(c.holes.length===1?' trou':' trous')
@@ -522,6 +585,7 @@ function showChoice(){
 }
 $('courseChoice').onchange=showChoice
 function openLibrary(id=round.test?round.courseId:''){
+  if(round.version)cacheRounds()
   const choice=$('courseChoice')
   choice.replaceChildren(new Option(lac.name,''))
   for(const c of courses)choice.add(new Option(c.name+' · Test',c.id))
@@ -546,24 +610,117 @@ $('create').onsubmit=e=>{
   save()
 }
 
+let garden, pins, target=0, followFix=false
+function gpsPoint(){
+  return freshPosition()?[position.coords.latitude,position.coords.longitude]:null
+}
+function drawPins(){
+  $('placing').textContent='Green du trou '+(target+1)
+  if(!pins)return
+  pins.clearLayers()
+  design.holes.forEach((h,i)=>{
+    if(!h.green)return
+    const icon=L.divIcon({className:'gardenPin'+(target===i?' selected':''),html:String(i+1),iconSize:[26,26]})
+    L.marker(h.green,{icon,interactive:false}).addTo(pins)
+  })
+}
+function assignPoint(i,point){
+  followFix=false
+  design.holes[i].green=point
+  $('designError').textContent=''
+  const next=design.holes.findIndex(h=>!h.green)
+  target=next<0?i:next
+  renderTargets()
+  rememberCourse()
+}
+async function openGarden(){
+  $('mapNotice').textContent='Chargement de la photo…'
+  if(!window.L){
+    try{
+      await Promise.all(['css','js'].map(type=>new Promise((resolve,reject)=>{
+        const asset=document.createElement(type==='css'?'link':'script')
+        asset.onload=resolve
+        asset.onerror=reject
+        if(type==='css'){
+          asset.rel='stylesheet'
+          asset.href='/static/leaflet/leaflet.css'
+        }else asset.src='/static/leaflet/leaflet.js'
+        document.head.append(asset)
+      })))
+    }catch{
+      $('mapNotice').textContent='Carte indisponible. Utilise « Ici » ou réessaie en ligne.'
+      return
+    }
+  }
+  if(!$('designer').open)return
+  if(!garden){
+    garden=L.map('gardenMap',{maxZoom:22,minZoom:5,doubleClickZoom:false,zoomAnimation:false})
+    pins=L.layerGroup().addTo(garden)
+    garden.on('click',e=>assignPoint(target,[e.latlng.lat,e.latlng.lng]))
+    garden.on('dragstart zoomstart',()=>{followFix=false})
+    L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{
+      maxNativeZoom:19,maxZoom:22,attribution:'© <a href="https://geoservices.ign.fr/bdortho">IGN</a>'
+    }).on('tileerror',()=>{$('mapNotice').textContent='Photo indisponible ici. Vérifie la connexion ou dézoome.'})
+      .on('tileload',()=>{$('mapNotice').textContent=''}).addTo(garden)
+  }
+  garden.invalidateSize()
+  const points=design.holes.filter(h=>h.green).map(h=>h.green)
+  if(points.length)garden.fitBounds(points,{padding:[26,26],maxZoom:20})
+  else garden.setView(gpsPoint()||ploermel[0].green,gpsPoint()?20:14)
+  followFix=!points.length && !gpsPoint()
+  $('mapNotice').textContent=''
+  drawPins()
+}
+$('locate').onclick=()=>{
+  const here=gpsPoint()
+  if(here)garden?.setView(here,20)
+  else $('mapNotice').textContent=gpsMessage
+}
+$('findAddress').onclick=async()=>{
+  const q=$('address').value.trim()
+  if(!garden || !q)return
+  const editing=design
+  $('mapNotice').textContent='Recherche…'
+  followFix=false
+  try{
+    const response=await fetch('https://data.geopf.fr/geocodage/search?limit=1&q='+encodeURIComponent(q))
+    if(editing!==design)return
+    const [result]=(await response.json()).features
+    if(!result){$('mapNotice').textContent='Adresse introuvable.';return}
+    const [lng,lat]=result.geometry.coordinates
+    garden.setView([lat,lng],result.properties.type==='municipality'?15:19)
+    $('mapNotice').textContent=''
+  }catch{
+    $('mapNotice').textContent='Recherche indisponible. Déplace la carte à la main.'
+  }
+}
+$('address').onkeydown=e=>{
+  if(e.key==='Enter'){e.preventDefault();$('findAddress').click()}
+}
+
 const blankTarget=()=>({par:3,green:null})
 function editCourse(c){
-  design=c?structuredClone(c):{id:crypto.randomUUID(),name:'Jardin',holes:[blankTarget()]}
+  design=c?structuredClone(c):{id:crypto.randomUUID(),name:'Jardin',holes:[blankTarget(),blankTarget()]}
+  target=Math.max(0,design.holes.findIndex(h=>!h.green))
+  $('address').value=''
   $('courseName').value=design.name
   $('designError').textContent=''
   renderTargets()
   $('designer').showModal()
+  openGarden()
   showGPS()
 }
 $('newCourse').onclick=()=>editCourse()
 $('modifyCourse').onclick=()=>editCourse(chosenCourse())
 $('addTarget').onclick=()=>{
+  target=design.holes.length
   design.holes.push(blankTarget())
   renderTargets()
   $('addTarget').scrollIntoView({block:'nearest'})
 }
 $('removeTarget').onclick=()=>{
   design.holes.pop()
+  target=Math.min(target,design.holes.length-1)
   renderTargets()
 }
 function renderTargets(){
@@ -576,20 +733,27 @@ function renderTargets(){
     for(const n of [3,4,5])par.add(new Option('Par '+n,n))
     par.value=h.par
     par.onchange=()=>h.par=Number(par.value)
-    const mark=button(row,h.green?'✓ Replacer ici':'Ici',()=>{
-      if(!freshPosition()){
+    const choose=button(row,'Trou '+(i+1)+(h.green?' ✓':''),()=>{
+      target=i
+      if(h.green)garden?.panTo(h.green)
+      renderTargets()
+      $('gardenMap').scrollIntoView({block:'nearest'})
+    })
+    choose.className=h.green?'pill marked':'pill'
+    choose.setAttribute('aria-pressed',String(i===target))
+    row.append(par)
+    button(row,'Ici',()=>{
+      const here=gpsPoint()
+      if(!here){
         $('designError').textContent='Position indisponible. '+gpsMessage
         return
       }
-      const {latitude,longitude}=position.coords
-      h.green=[latitude,longitude]
-      $('designError').textContent=''
-      renderTargets()
-    })
-    mark.className=h.green?'pill marked':'pill'
-    row.prepend('T'+(i+1),par)
+      garden?.setView(here,20)
+      assignPoint(i,here)
+    }).className='pill useGPS'
     $('targets').append(row)
   })
+  drawPins()
   $('removeTarget').disabled=design.holes.length===1
   $('addTarget').disabled=design.holes.length===18
 }
@@ -862,6 +1026,10 @@ function mappedGreen() {
   return ploermel.find(h=>h.way===current().way)
 }
 function showGPS(){
+  if(followFix && gpsPoint() && $('designer').open){
+    followFix=false
+    garden.setView(gpsPoint(),20)
+  }
   $('fix').textContent=freshPosition()?'Précision GPS ± '+Math.ceil(position.coords.accuracy)+' m':gpsMessage
   const meters=distanceToGreen()
   const mapped=mappedGreen()

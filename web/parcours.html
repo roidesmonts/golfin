@@ -17,6 +17,7 @@
 <dialog id="library">
 <button class="close" aria-label="Fermer">×</button>
 <h1>Mes parties</h1>
+<section id="ongoing"><h3>En cours</h3><div id="activeList" class="roundList"></div></section>
 <section id="launch">
 <h3>Nouvelle partie</h3>
 <select id="courseChoice" aria-label="Parcours"></select>
@@ -27,8 +28,8 @@
 </form>
 <button id="newCourse">＋ Créer un parcours test</button>
 </section>
-<div class="row"><h3>Historique</h3><button id="past" class="pill">＋ Partie passée</button></div>
-<div id="list"></div>
+<div class="row"><h3>Terminées</h3><button id="past" class="pill">＋ Partie passée</button></div>
+<div id="list" class="roundList"></div>
 <p id="warning" role="status"></p>
 <small>Greens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="/static/ploermel.js">ODbL</a></small>
 <form class="logout" method="post" action="/logout"><button>Se déconnecter</button></form>
@@ -36,7 +37,7 @@
 <section id="play">
 <div class="row heading"><div class="courseName"><h1 id="name">Lac au Duc</h1><span id="teeLength"></span></div>
 <button id="planButton" class="pill" aria-label="Plan du parcours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>Plan</button>
-<button id="rounds" class="pill"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Mes parties</button></div>
+<button id="rounds" class="pill" aria-label="Quitter et retrouver mes parties">← Mes parties</button></div>
 <section id="range" aria-label="Télémètre">
 <svg class="terrain" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
 <defs><path id="curve" d="M-50 0 Q130 -30 74 77 T-3 230 T-60 350"/></defs>
@@ -123,18 +124,27 @@
 <footer class="row"><a href="https://bluegreen.fr/lac-au-duc-18-t-recto/" target="_blank" rel="noopener noreferrer">Plan Bluegreen ↗</a>
 <a href="https://bluegreen.fr/lac-au-duc-18-t-verso/" target="_blank" rel="noopener noreferrer">Carte officielle ↗</a></footer>
 </dialog>
+<dialog id="forget" aria-labelledby="forgetTitle">
+<h3 id="forgetTitle">Supprimer cette partie ?</h3>
+<p id="forgetInfo"></p><p id="forgetError" role="alert"></p>
+<div class="row"><button id="cancelForget" class="pill">Annuler</button><button id="confirmForget" class="pill">Supprimer</button></div>
+</dialog>
 <dialog id="designer" aria-labelledby="designerTitle">
 <button class="close" aria-label="Fermer">×</button>
 <h3 id="designerTitle">Parcours test</h3>
 <form id="courseForm">
 <label>Nom du parcours<input id="courseName" required maxlength="32" pattern=".*\S.*"></label>
-<p>Place-toi au centre de chaque green et touche « Ici ». Sur quelques mètres, le GPS peut manquer de précision.</p>
+<p>Choisis un trou puis touche la photo pour placer son green. Fais glisser la carte pour te déplacer.</p>
+<div class="row"><input id="address" placeholder="Adresse ou commune" aria-label="Adresse ou commune" autocomplete="off"><button type="button" class="pill" id="findAddress">Chercher</button></div>
+<div class="row"><strong id="placing" aria-live="polite"></strong><button type="button" id="locate">Ma position</button></div>
+<div id="gardenMap" aria-label="Photo aérienne du parcours test"></div>
+<small id="mapNotice" role="status"></small>
 <small id="fix" role="status"></small>
 <div id="targets"></div>
 <div class="row"><button id="addTarget" type="button" class="pill">＋ Trou</button><button id="removeTarget" type="button">Retirer le dernier</button></div>
 <p id="designError" role="alert"></p>
 <button class="primary">Enregistrer le parcours</button>
-<p>Essais sur cet appareil uniquement, hors statistiques. Les modifications s’appliquent aux futures parties.</p>
+<p>« Ici » place le green à ta position GPS. Recherche et photos via l’IGN. Essais sur cet appareil uniquement, hors statistiques. Les modifications s’appliquent aux futures parties.</p>
 </form>
 </dialog>
 <dialog id="scorecard">

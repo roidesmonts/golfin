@@ -4,7 +4,7 @@ main #error:empty{margin:0}
 #play{display:flex;flex-direction:column;justify-content:center;min-height:min(840px,calc(100dvh - 100px));gap:var(--space)}
 #play .heading{margin:0;min-height:44px}
 #name{font-size:clamp(20px,5vw,27px);line-height:1.15;letter-spacing:-.8px;overflow-wrap:anywhere}
-.pill,select,#list button{border:1px solid var(--line);border-radius:24px;padding:11px 15px;background:white;font-size:14px;white-space:nowrap;color:var(--ink)}
+.pill,select,.roundList button{border:1px solid var(--line);border-radius:24px;padding:11px 15px;background:white;font-size:14px;white-space:nowrap;color:var(--ink)}
 .pill svg{width:18px}
 #range{position:relative;isolation:isolate;border-radius:26px;background:radial-gradient(ellipse at 60% 70%,#12624d,transparent 72%),var(--forest);color:white;display:flex;flex-direction:column;justify-content:space-between;text-align:center;overflow:hidden;padding:clamp(13px,2.4dvh,24px);height:clamp(215px,43dvh,405px);font-variant-numeric:tabular-nums}
 .terrain{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:#ddffb2;opacity:.115;fill:none;stroke-width:1.2}
@@ -43,8 +43,8 @@ dialog .primary{margin-top:12px;width:100%}
 #create .primary{margin:0;white-space:nowrap}
 select{font:inherit;padding:12px}
 #list{margin:14px 0}
-#list button{width:100%;display:block;white-space:normal;text-align:left;border-radius:14px;margin:6px 0}
-#list small{display:block;color:var(--muted)}
+.roundList button{width:100%;display:block;white-space:normal;text-align:left;border-radius:14px;margin:6px 0}
+.roundList small{display:block;color:var(--muted)}
 #warning{color:#a6361e}
 a{color:inherit}
 #holes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
@@ -188,11 +188,23 @@ a{color:inherit}
 #targets .marked{background:#e2fac0}
 #targets{margin:6px 0 14px}
 #designError{color:#a6361e}
-#list article{border-top:1px solid var(--line);padding:10px 0}
-#list article button{border:0;margin:0;padding:7px 0;overflow-wrap:anywhere}
-#list article .row{justify-content:flex-start}
-#list article .row button{width:auto;padding:10px 16px;background:var(--paper);border-radius:24px}
-#list article .row button:first-child:not(:only-child){background:var(--lime)}
-#list small{font-weight:400;margin-top:3px}
+.roundList article{border-top:1px solid var(--line);padding:10px 0}
+.roundList article button{border:0;margin:0;padding:7px 0;overflow-wrap:anywhere}
+.roundList article .row{justify-content:flex-start;gap:6px;flex-wrap:wrap}
+.roundList article .row button{width:auto;padding:10px;font-size:13px;background:var(--paper);border-radius:24px}
+#activeList article .row button:first-child{background:var(--lime)}
+.roundList small{font-weight:400;margin-top:3px}
 #pastName,#cardName{overflow-wrap:anywhere}
 #library[open] ~ #play{display:none!important}
+#ongoing{margin-top:16px;background:#f0f7ec;border-radius:16px;padding:14px}
+#ongoing h3{margin-bottom:8px}
+.roundList article .row .deleteRound,#confirmForget,#forgetError{color:#a6361e}
+.roundList article .row .deleteRound{margin-left:auto;background:none;padding:10px 0}
+#gardenMap{height:clamp(210px,35dvh,350px);border-radius:14px;isolation:isolate;margin:5px 0}
+#designer .row{margin-top:8px}
+#designer .gardenPin{border:2px solid white;border-radius:50%;background:#063f35;color:white;text-align:center;font:bold 14px/22px Arial;box-shadow:0 1px 5px #0009}
+#designer .gardenPin.selected,#targets [aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+#address{min-width:0;margin:0}
+#designer{max-width:min(540px,96%)}
+#designer p{line-height:1.35}
+#mapNotice{color:#923e1b;display:block}

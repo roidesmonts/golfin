@@ -95,9 +95,26 @@ def list_cards():
     with closing(db):
         db.execute(SCHEMA)
         db.commit()
-        cards = db.execute('SELECT carte FROM parties ORDER BY joue_le DESC').fetchall()
+        cards = db.execute('SELECT id, carte FROM parties ORDER BY joue_le DESC').fetchall()
     return {'storage': 'turso' if os.getenv('TURSO_DATABASE_URL') else 'sqlite',
-            'cards': [json.loads(row[0]) for row in cards]}
+            'cards': [json.loads(raw) for _, raw in cards if raw != 'null'],
+            'deleted': [uid for uid, raw in cards if raw == 'null']}
+
+
+@router.delete('/{uid}')
+def delete_card(uid: UUID, previous: UUID):
+    db = connect()
+    if db is None:
+        raise HTTPException(503, 'Base non configurée.')
+    with closing(db):
+        db.execute(SCHEMA)
+        # Garder l'identifiant pour empêcher la réimportation par un ancien cache.
+        removed = db.execute('''UPDATE parties SET carte='null', joue_le=0
+            WHERE id=? AND version=? RETURNING id''', (str(uid), str(previous))).fetchone()
+        db.commit()
+    if not removed:
+        raise HTTPException(409, 'Partie modifiée sur un autre appareil.')
+    return {'deleted': uid}
 
 
 @router.put('')
@@ -111,10 +128,14 @@ def put_card(card: Card, previous: UUID | None = None):
         saved = db.execute("""INSERT INTO parties(id, version, joue_le, carte) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET version=excluded.version,
             joue_le=excluded.joue_le, carte=excluded.carte
-            WHERE parties.version=? OR parties.version=excluded.version RETURNING id""",
+            WHERE parties.carte!='null' AND (parties.version=? OR parties.version=excluded.version)
+            RETURNING id""",
             (str(card.id), str(card.version), card.date, card.model_dump_json(exclude_none=True),
              str(previous) if previous else None)).fetchall()
         db.commit()
+        if not saved and db.execute("SELECT 1 FROM parties WHERE id=? AND carte='null'",
+                                    (str(card.id),)).fetchone():
+            raise HTTPException(410, 'Partie supprimée.')
     if not saved:
         raise HTTPException(409, 'Partie modifiée sur un autre appareil.')
     return {'version': card.version}
