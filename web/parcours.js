@@ -686,14 +686,35 @@ function renderShots(parent,h,i){
   detail.append(actions)
   parent.append(detail)
 }
+let roundTimer
+function renderRoundClock(r){
+  clearInterval(roundTimer)
+  const times=r.holes.map(firstShotTime).filter(Number.isFinite)
+  const start=times.length?Math.min(...times):null
+  const validations=r.holes.map(h=>h.validatedAt).filter(Number.isFinite)
+  // Le temps passé à relire le bilan ne compte pas dans le parcours.
+  const end=r.holes.at(-1).validatedAt!=null ? Math.max(...validations) : r.finishedAt
+  const live=!r.done && end==null && start!=null
+  const available=start!=null && (live || end>=start && end!=null)
+  $('elapsed').classList.toggle('unknown',!available)
+  if(!available){
+    $('roundTimes').textContent=''
+    $('elapsed').textContent=r.done?'Indisponible':'Au premier coup'
+    return
+  }
+  $('roundTimes').textContent=clockTime(start)+' → '+(live?'En cours':clockTime(end))
+  function tick(){
+    const seconds=Math.max(0,Math.floor(((end??Date.now())-start)/1000))
+    $('elapsed').textContent=String(Math.floor(seconds/3600)).padStart(2,'0')+':'+durationText(seconds%3600)
+  }
+  tick()
+  if(live)roundTimer=setInterval(tick,1000)
+}
+$('scorecard').addEventListener('close',()=>clearInterval(roundTimer))
 function renderCard(){
   const played=card.holes.filter(holeScore)
   $('cardName').textContent=card.name+' · '+dateOf(card)
-  const times=played.map(firstShotTime).filter(Number.isFinite)
-  const timing=[]
-  if(times.length)timing.push('Premier coup à '+clockTime(Math.min(...times)))
-  if(card.finishedAt!=null)timing.push('Fin à '+clockTime(card.finishedAt))
-  $('roundTimes').textContent=timing.join(' · ')
+  renderRoundClock(card)
   $('score').textContent=scoreText(card)
   $('summary').textContent=played.length+' / '+card.holes.length+' trous'
   $('scoreTitle').textContent=card.done?'Partie terminée':'Carte de score'

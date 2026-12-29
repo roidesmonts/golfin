@@ -456,6 +456,11 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     await p.click('#create button')
     await p.waitForSelector('#gpsStatus:text("±")')
     await p.locator('#quickClubs button').nth(1).click()
+    await p.click('#cardButton')
+    assert.match(await p.textContent('#roundTimes'),/En cours/)
+    const initial=await p.textContent('#elapsed')
+    await p.waitForFunction(t=>document.getElementById('elapsed').textContent!==t,initial)
+    await p.click('#scorecard .close')
     await p.click('#endHole')
     await p.click('#morePutt')
     assert.match(await p.textContent('#endTitle'),/Par 3/)
@@ -473,7 +478,13 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     assert.match(await p.textContent('#endScore'),/3 coups · Par/)
     await p.click('#morePutt')
     assert.match(await p.textContent('#endScore'),/Bogey/)
-    await p.click('#confirmEnd')
+    await p.evaluate(()=>{
+      const now=Date.now
+      const start=round.holes[0].shots[0].time
+      current().shots[0].time=start+400000
+      Date.now=()=>start+745000
+      try{document.getElementById('confirmEnd').click()}finally{Date.now=now}
+    })
     await p.reload()
     await p.waitForSelector('#finish')
     assert.equal(await p.textContent('#finish'),'Terminer la partie')
@@ -482,7 +493,8 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
       clockTime(Date.UTC(2026,6,1,9,5,7)),
       clockTime(null)
     ]),['10:05:07','11:05','—'])
-    assert.match(await p.textContent('#roundTimes'),/^Premier coup à \d\d:\d\d$/)
+    assert.equal(await p.textContent('#elapsed'),'00:12:25')
+    assert.equal(await p.textContent('#cardTotals span:last-child'),'11:10')
     assert.equal(await p.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),'05:25')
     assert.deepEqual(await p.evaluate(()=>[
       holeDuration({shots:[{club:'Fer 8',time:1000}]}),
@@ -513,7 +525,7 @@ test('Bilan final, résultats par trou et carte des coups',async()=>{
     await p.waitForSelector('#backToGames')
     assert.equal(await p.textContent('#scoreTitle'),'Partie terminée')
     assert.equal(await p.locator('#holes .scoreRow span:nth-child(5)').first().textContent(),'05:25')
-    assert.match(await p.textContent('#roundTimes'),/Fin à \d\d:\d\d/)
+    assert.equal(await p.textContent('#elapsed'),'00:12:25')
     assert.equal(await p.isVisible('#finish'),false)
     await p.click('#backToGames')
     assert.equal(await p.locator('#activeList article').count(),0)
