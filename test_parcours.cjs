@@ -364,6 +364,7 @@ test('Ancien jardin, départs, diamètre et distances du green',async()=>{
     await p.click('.coursePlan')
     await p.waitForSelector('#customMap .start')
     assert.equal(await p.locator('#customMap .gardenPin').count(),4)
+    assert.ok(!await p.isVisible('#planGPS'))
     await p.click('#detail')
     await p.reload()
     await p.waitForSelector('#customMap .start')
@@ -379,5 +380,60 @@ test('Ancien jardin, départs, diamètre et distances du green',async()=>{
     assert.match(await p.textContent('#teeLength'),/11 m/)
     assert.equal(await p.textContent('#front'),'8 m')
     assert.equal(await p.textContent('#back'),'14 m')
+    await p.click('#planButton')
+    await p.waitForSelector('#customMap .leaflet-marker-pane path')
+    await p.click('#detail')
+    await p.click('#togglePins')
+    await p.context().setGeolocation({latitude:48.001,longitude:-2,accuracy:5})
+    await p.waitForSelector('#playerInfo:text("Hors cadre")')
+    await p.click('#centerPlayer')
+    await p.waitForSelector('#playerInfo:text("Ma position")')
+    assert.ok(await p.isVisible('#customMap .leaflet-marker-pane path'))
+  }finally{await browser.close()}
+})
+
+test('Position en direct sur le dessin et sur les neuf vues aériennes',async()=>{
+  const browser=await chromium.launch()
+  try{
+    const p=await browser.newPage({viewport:{width:390,height:760},permissions:['geolocation'],
+      geolocation:{latitude:47.946974,longitude:-2.4105347,accuracy:4}})
+    p.setDefaultTimeout(7500)
+    await p.addInitScript(()=>{
+      navigator.geolocation.watchPosition=(success,error)=>{
+        window.fixGPS=coords=>success({coords,timestamp:Date.now()})
+        window.loseGPS=()=>error({code:2})
+        queueMicrotask(()=>window.fixGPS({latitude:47.946974,longitude:-2.4105347,accuracy:4}))
+        return 1
+      }
+    })
+    await p.goto('http://localhost:8181/parcours')
+    await p.fill('input[name=code]',process.env.GOLFIN_PASSWORD)
+    await p.click('button.primary')
+    await p.click('#playLac')
+    await p.click('#create button')
+    await p.click('#planButton')
+    await p.waitForSelector('#planMap #playerDot')
+    await p.click('#detail')
+    await p.waitForSelector('.aerial #playerDot')
+    const greens=await p.evaluate(()=>ploermel.map(h=>h.green))
+    for(const [i,[latitude,longitude]] of greens.entries()){
+      if(i)await p.click('#planNext')
+      await p.evaluate(coords=>window.fixGPS(coords),{latitude,longitude,accuracy:4})
+      await p.waitForSelector('#playerInfo:text("Green à 0 m")')
+      const [x,y]=await p.evaluate(()=>{
+        const dot=document.getElementById('playerDot')
+        return [parseFloat(dot.style.left),parseFloat(dot.style.top)]
+      })
+      assert.ok(Math.abs(x-50)<5 && y>0 && y<32,'Trou '+(i+1)+' · '+x+', '+y)
+    }
+    await p.click('#overlays')
+    assert.ok(await p.isVisible('#playerDot'))
+    await p.evaluate(coords=>window.fixGPS(coords),{latitude:48,longitude:-2,accuracy:12})
+    await p.waitForSelector('#playerInfo:text("Hors cadre")')
+    assert.ok(!await p.isVisible('#playerDot'))
+    await p.evaluate(()=>window.loseGPS())
+    await p.waitForSelector('#playerInfo:text("Signal GPS indisponible")')
+    await p.click('#colors')
+    assert.ok(!await p.isVisible('#planGPS'))
   }finally{await browser.close()}
 })

@@ -217,6 +217,90 @@ function stepPlan(delta){
 $('planPrev').onclick=()=>stepPlan(-1)
 $('planNext').onclick=()=>stepPlan(1)
 $('togglePins').onclick=()=>{overlays=!overlays;renderPlan()}
+// Les tuiles IGN de lac-detail.json utilisent le Web Mercator au zoom 18,
+// avec 128 pixels par tuile dans le repère local de la mosaïque.
+function lacPixels([lat,lng]){
+  const world=128*2**18
+  return [(lng+180)/360*world-16552192,
+    (1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*world-11670144]
+}
+// Le dessin Bluegreen est déformé. Interpoler les écarts entre les
+// extrémités des axes OSM et leurs repères sur le dessin, jamais les distances.
+const lacAxes=[
+  [[242.9,1682.1],[346.2,1242.1]],[[440.4,1145.5],[356.2,1470]],
+  [[426.2,1437],[511.9,1308]],[[565.5,1410.3],[603.7,728.4]],
+  [[614.5,566.5],[608.6,156.5]],[[538.5,129.5],[546.9,529.4]],
+  [[552,741.6],[484.8,1171.4]],[[472.6,1022.5],[353.6,1168.8]],
+  [[328.2,1114.5],[163.2,1688.8]]
+]
+function sketchPosition(x,y){
+  let sx=0,sy=0,total=0
+  lacAxes.forEach((axis,i)=>axis.forEach(([px,py],end)=>{
+    const [u,v]=planPaths[i].at(end?-1:0)
+    const weight=1/Math.max(1,(px-x)**2+(py-y)**2)
+    sx+=(u+(x-px)*.35)*weight
+    sy+=(v+(y-py)*.35)*weight
+    total+=weight
+  }))
+  return [(sx/total-270)/345,sy/total/717]
+}
+let mapPlayer, accuracyRing, photoTransform
+function updatePlanGPS(){
+  if(!$('plan').open)return
+  const active=!round.done && !$('library').open && planMode!=='colors'
+  $('planGPS').hidden=!active
+  $('playerDot').hidden=true
+  $('centerPlayer').hidden=true
+  const point=active && gpsPoint()
+  if(!point || !planCourse){
+    mapPlayer?.remove()
+    accuracyRing?.remove()
+  }
+  if(!point){
+    $('playerInfo').textContent=gpsMessage
+    return
+  }
+  const accuracy=Math.ceil(position.coords.accuracy)
+  const green=(planCourse?.holes??ploermel)[previewHole].green
+  const distance=metresBetween(point,green)
+  const label=distance<10000?Math.round(distance)+' m':(distance/1000).toFixed(1).replace('.',',')+' km'
+  let visible=false
+  if(planCourse && customMap?.getZoom()!=null){
+    if(!mapPlayer){
+      accuracyRing=L.circle(point,{color:'#146de2',weight:1,fillOpacity:.12,interactive:false})
+      mapPlayer=L.circleMarker(point,{pane:'markerPane',radius:8,color:'white',weight:3,fillColor:'#146de2',fillOpacity:1,interactive:false})
+    }
+    accuracyRing.setLatLng(point).setRadius(accuracy).addTo(customMap)
+    mapPlayer.setLatLng(point).addTo(customMap)
+    visible=customMap.getBounds().contains(point)
+    $('centerPlayer').hidden=false
+  }else if(!planCourse){
+    const [px,py]=lacPixels(point)
+    const detail=planMode==='detail'
+    if(detail && !photoTransform){
+      $('playerInfo').textContent='GPS ± '+accuracy+' m'
+      return
+    }
+    const p=detail?photoTransform.transformPoint({x:px,y:py}):null
+    const [x,y]=detail?[p.x/760,p.y/1100]:sketchPosition(px,py)
+    visible=x>=0 && x<=1 && y>=0 && y<=1
+    if(visible){
+      const dot=$('playerDot')
+      const host=detail?$('holePhoto').parentElement:$('planMap')
+      if(dot.parentElement!==host)host.append(dot)
+      dot.style.left=x*100+'%'
+      dot.style.top=y*100+'%'
+      dot.hidden=false
+    }
+  }
+  const status=!visible?'Hors cadre':!planCourse && planMode==='overview'?'Position approx.':'Ma position'
+  $('playerInfo').textContent=status+' · ± '+accuracy+' m · Green à '+label
+}
+$('centerPlayer').onclick=()=>{
+  const point=gpsPoint()
+  if(point && customMap)customMap.panTo(point,{animate:false})
+}
+
 async function showCustomPlan(){
   const holes=planCourse.holes
   const h=holes[previewHole]
@@ -231,6 +315,7 @@ async function showCustomPlan(){
   if(!customMap){
     customMap=photoMap('customMap','customNotice',{zoomSnap:0.1})
     customPins=L.layerGroup().addTo(customMap)
+    customMap.on('moveend',updatePlanGPS)
   }
   customMap.invalidateSize()
   customPins.clearLayers()
@@ -242,6 +327,7 @@ async function showCustomPlan(){
     if(overlays)drawHole(customPins,hole,i,i===previewHole,null)
   })
   customMap.fitBounds(bounds,{padding:[34,34],maxZoom:detail?22:20,animate:false})
+  updatePlanGPS()
 }
 let aerialData,loadingMap=false
 async function showAerial(){
@@ -265,7 +351,7 @@ async function showAerial(){
       return
     }finally{loadingMap=false}
   }
-  if(planMode!=='detail')return
+  if(planMode!=='detail' || planCourse)return
   const canvas=$('holePhoto')
   const {line,tees}=aerialData.holes[previewHole+1]
   const [x,y]=line[0], [gx,gy]=line.at(-1)
@@ -279,6 +365,8 @@ async function showAerial(){
   ctx.scale(scale,scale)
   ctx.rotate(-Math.PI/2-Math.atan2(dy,dx))
   ctx.translate(-(x+gx)/2,-(y+gy)/2)
+  photoTransform=ctx.getTransform()
+  updatePlanGPS()
   for(const [tx,ty,img] of aerialData.tiles)ctx.drawImage(img,tx,ty,128.15,128.15)
   if(!overlays)return
   function trace(points,color,width,fill){
@@ -298,6 +386,8 @@ async function showAerial(){
 }
 
 function renderPlan(){
+  photoTransform=null
+  updatePlanGPS()
   $('planTitle').textContent=planCourse?.name??lac.name
   $('colors').hidden=!!planCourse
   $('customPlan').hidden=!planCourse
@@ -354,6 +444,7 @@ function openPlan(i=round.courseId?round.index:round.index%9,view={},source=roun
   })
   renderPlan()
   $('plan').showModal()
+  updatePlanGPS()
 }
 $('planButton').onclick=()=>openPlan()
 tee.onchange=()=>render()
@@ -1161,6 +1252,7 @@ function mappedGreen() {
   return ploermel.find(h=>h.way===current().way)
 }
 function showGPS(){
+  updatePlanGPS()
   if(followFix && gpsPoint() && $('designer').open){
     followFix=false
     garden.setView(gpsPoint(),20)

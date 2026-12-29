@@ -233,3 +233,11 @@ a{color:inherit}
 #planTitle{overflow-wrap:anywhere}
 #personalCourses .row{gap:4px;flex-wrap:wrap}
 #personalCourses button{padding-inline:12px}
+#planGPS{display:flex;align-items:center;gap:6px;min-height:32px;font-size:12px;font-weight:600;line-height:1.25}
+#playerDot,#planGPS:before{content:'';border-radius:50%;background:#146de2;border:2px solid white;box-shadow:0 0 0 1px #134b9e66,0 1px 5px #00326b55}
+#planGPS:before{width:11px;height:11px;flex-shrink:0}
+#playerDot{position:absolute;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;border-width:3px}
+#centerPlayer{margin-left:auto;color:#1357ad;font-size:13px;padding:10px 0}
+#planGPS:not([hidden]) ~ #customPlan #customMap{height:clamp(195px,calc(100dvh - 337px),540px)}
+#planGPS:not([hidden]) ~ #holeDetail .aerial{overflow:hidden;border-radius:14px;max-width:min(100%,max(174px,calc((100dvh - 357px)*.69)))}
+#overlays{z-index:1}
