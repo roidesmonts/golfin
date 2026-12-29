@@ -47,11 +47,6 @@ select{font:inherit;padding:12px}
 .roundList small{display:block;color:var(--muted)}
 #warning{color:#a6361e}
 a{color:inherit}
-#holes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
-#holes button{border-radius:12px;padding:9px 3px;font-size:17px;gap:7px;background:var(--paper)}
-#holes button[aria-current=true]{background:var(--ink);color:white}
-#holes button[aria-current=true] small{color:var(--lime)}
-#shots{font-size:14px;line-height:1.7;margin-bottom:16px}
 .stepper{border-top:1px solid var(--line);padding:12px 0;font-weight:600}
 .stepper div{display:flex;align-items:center;gap:16px}
 .stepper button{color:var(--ink);background:var(--paper);font-size:22px}
@@ -112,7 +107,6 @@ a{color:inherit}
 #pastForm p{margin:8px 0;font-size:13px}
 #pastError{color:#a6361e}
 #archive .sub{margin:14px 0}
-#holes button:disabled{opacity:1}
 @media(min-width:530px){#pastScores{grid-template-columns:repeat(9,1fr)}}
 @media(max-width:390px){#archive{padding:18px 12px}#palette button{font-size:12px}}
 .courseName{margin-right:auto}
@@ -241,3 +235,36 @@ a{color:inherit}
 #planGPS:not([hidden]) ~ #customPlan #customMap{height:clamp(195px,calc(100dvh - 337px),540px)}
 #planGPS:not([hidden]) ~ #holeDetail .aerial{overflow:hidden;border-radius:14px;max-width:min(100%,max(174px,calc((100dvh - 357px)*.69)))}
 #overlays{z-index:1}
+
+#scorecard{max-width:min(96vw,490px);padding:18px}
+#scoreTitle{margin-right:30px}
+#scorecard #cardName{margin:4px 0 12px;color:var(--muted);font-size:14px}
+#score{font-size:19px}
+#summary{white-space:nowrap}
+.scoreRow{display:grid;grid-template-columns:16% 13% 18% 1fr 20px;align-items:center;text-align:center;width:100%;gap:0;min-height:44px;font-size:14px}
+.scoreRow span:nth-child(4){text-align:left;padding-left:9px}
+.scoreHead{min-height:30px;font-size:12px;color:var(--muted)}
+#holes .scoreRow{border-top:1px solid var(--line)}
+#holes .scoreRow span:nth-child(3){font-size:17px;font-weight:750}
+#holes .scoreRow span:last-child{font-size:17px;color:var(--muted)}
+#holes [aria-expanded=true]{background:#edf5eb}
+#holes [data-result=under] span:nth-child(4){color:#087044}
+#holes [data-result=over] span:nth-child(4){color:#9d4c0c}
+#cardTotals,#endScore{background:var(--forest);color:white;border-radius:12px;font-weight:700}
+#cardTotals span:nth-child(3){color:var(--lime)}
+#endScore{padding:10px 14px;text-align:center;font-size:18px}
+#shots{padding:10px 12px 12px;background:#f4f8f2;font-size:14px;line-height:1.55;border-radius:0 0 12px 12px}
+#shots .row button{padding:10px 0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+#cardActions{flex-wrap:wrap;gap:6px}
+#cardActions button{margin-top:14px;padding-inline:12px}
+#backToGames{background:var(--lime)}
+#shotMap{height:clamp(195px,38dvh,355px);isolation:isolate;border-radius:14px;margin:10px 0;background:#48644e}
+#shotMap .shotPin{background:var(--forest);color:white;border:2px solid white;box-shadow:0 1px 5px #0008;text-align:center;border-radius:50%;font:bold 14px/24px Arial}
+#shotMap .shotPin.selected{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+#shotLegend{margin-top:8px;font-size:14px}
+#shotLegend button{padding:8px;width:100%;border-radius:11px;text-align:left;justify-content:flex-start;font-size:14px}
+#shotLegend button[aria-pressed=true]{background:#e8f7cf}
+#shotLegend span:first-child{width:26px;flex-shrink:0;border-radius:50%;background:var(--forest);color:white;text-align:center;line-height:26px}
+#shotLegend span:last-child{font-weight:400;font-size:12px;white-space:nowrap;margin-left:auto}
+#shotHint,#shotNotice{display:block;color:var(--muted);margin:7px 0}
+@media(max-width:365px){#scorecard{padding:13px}.scoreRow{font-size:13px}#cardActions button{padding-inline:9px}}

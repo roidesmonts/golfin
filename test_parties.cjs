@@ -40,6 +40,7 @@ test('Quatre cartes papier, clubs incomplets, correction et synchronisation',asy
     await mobile.click('#rounds')
     await mobile.locator('#list article > button').first().click()
     assert.equal(await mobile.textContent('#score'),'15 coups · +2')
+    await mobile.locator('#holes .scoreRow').first().click()
     assert.match(await mobile.textContent('#shots'),/2 coups sans détail/)
     await mobile.click('#scorecard .close')
     await mobile.click('#rounds')

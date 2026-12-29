@@ -177,12 +177,24 @@
 </dialog>
 <dialog id="scorecard">
 <button class="close" aria-label="Fermer">×</button>
-<h3>Carte de score</h3>
+<h3 id="scoreTitle">Carte de score</h3>
 <p id="cardName"></p>
 <div class="row"><strong id="score"></strong><small id="summary"></small></div>
+<div class="mapTabs"><button id="showScores">Scores</button><button id="showShotMap">Carte</button></div>
+<section id="scoreList">
+<div class="scoreRow scoreHead"><span>Trou</span><span>Par</span><span>Coups</span><span>Résultat</span></div>
 <div id="holes"></div>
-<div id="shots"></div>
-<button id="edit" class="pill">Modifier la carte</button>
+<div id="cardTotals" class="scoreRow"></div>
+</section>
+<section id="shotView" hidden>
+<div class="row"><select id="shotHole" aria-label="Trou sur la carte"></select><strong id="shotResult"></strong></div>
+<div id="shotMap" hidden aria-label="Positions GPS des coups"></div>
+<small id="shotNotice" role="status"></small>
+<small id="shotHint"></small>
+<div id="shotLegend"></div>
+</section>
+<div class="row" id="cardActions"><button id="edit" class="pill">Modifier la carte</button>
+<button id="backToGames" class="pill">Mes parties</button></div>
 <button id="finish" class="primary">Terminer la partie</button>
 </dialog>
 <dialog id="incidentDialog" aria-labelledby="incidentTitle">

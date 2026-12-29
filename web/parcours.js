@@ -512,7 +512,7 @@ for(const {id,label} of puttRanges){
 function updateEnd(){
   const h=current()
   const base=h.shots.length-countClub(h,'Putter')
-  $('endTitle').textContent='Fin du trou '+(round.index+1)
+  $('endTitle').textContent='Fin du trou '+(round.index+1)+(h.par?' · Par '+h.par:'')
   $('endDetails').textContent=strokes(base)+' avant les putts'
   $('putts').textContent=ending.putts
   $('puttField').hidden=!ending.putts
@@ -522,9 +522,9 @@ function updateEnd(){
   $('lessPutt').disabled=!ending.putts
   const n=base+ending.putts
   $('morePutt').disabled=n>=99
-  $('endScore').textContent=strokes(n)+(h.par?' · Par '+h.par:'')
+  $('endScore').textContent=strokes(n)+(n && h.par?' · '+holeResult(h.par,n):'')
   $('confirmEnd').disabled=!n || n>99
-  $('confirmEnd').textContent=round.index===round.holes.length-1?'Terminer la partie':'Valider et passer au trou suivant'
+  $('confirmEnd').textContent=round.index===round.holes.length-1?'Valider et voir le bilan':'Valider et passer au trou suivant'
 }
 function endHole(saved){
   const h=current()
@@ -554,69 +554,196 @@ $('confirmEnd').onclick=()=>{
     else delete first.firstPuttRange
   }
   $('ending').close()
-  if(round.index+1===round.holes.length)round.done=true
-  else round.index++
+  const last=round.index===round.holes.length-1
+  if(!last)round.index++
   save()
-  if(round.done)openCard(round)
+  if(last)openCard(round)
 }
 
 function measured(shot,next){
   if(next?.incident || !shot.point || !next?.point || shot.club==='Putter' || shot.club==='Pénalité')return null
   return Math.round(metresBetween(shot.point,next.point))
 }
+let expanded=false, mapView=false, shotMap, shotPins, selectedShot=null
+function holeResult(par,n){
+  if(!n || !par)return '—'
+  const diff=n-par
+  const label=({'-4':'Condor','-3':'Albatros','-2':'Eagle','-1':'Birdie',
+    0:'Par',1:'Bogey',2:'Double bogey',3:'Triple bogey',4:'Quadruple bogey'})[diff]
+  return label || (diff>0?'+'+diff:String(diff))
+}
+function cardLine(parent,values){
+  for(const value of values){
+    const cell=document.createElement('span')
+    cell.textContent=value
+    parent.append(cell)
+  }
+}
+function goToHole(i){
+  $('scorecard').close()
+  move(i)
+}
+function renderShots(parent,h,i){
+  const detail=document.createElement('div')
+  detail.id='shots'
+  h.shots.forEach((s,j)=>{
+    const line=document.createElement('div')
+    const m=measured(s,h.shots[j+1])
+    line.textContent=(j+1)+' · '+shotLabel(s)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
+    detail.append(line)
+  })
+  if(h.score>h.shots.length)detail.append(strokes(h.score-h.shots.length)+' sans détail')
+  if(!holeScore(h))detail.append('Trou non joué')
+  const actions=document.createElement('div')
+  actions.className='row'
+  if(card===round && !card.done)button(actions,'Aller au trou '+(i+1),()=>goToHole(i))
+  if(h.shots.some(s=>s.point))button(actions,'Carte des coups',()=>setCardView(true))
+  detail.append(actions)
+  parent.append(detail)
+}
 function renderCard(){
+  const played=card.holes.filter(holeScore)
   $('cardName').textContent=card.name+' · '+dateOf(card)
   $('score').textContent=scoreText(card)
-  $('summary').textContent=card.holes.filter(holeScore).length+' / '+card.holes.length+' trous'
+  $('summary').textContent=played.length+' / '+card.holes.length+' trous'
+  $('scoreTitle').textContent=card.done?'Partie terminée':'Carte de score'
+  $('scoreList').hidden=mapView
+  $('shotView').hidden=!mapView
+  $('showScores').setAttribute('aria-pressed',String(!mapView))
+  $('showShotMap').setAttribute('aria-pressed',String(mapView))
   $('holes').replaceChildren()
   card.holes.forEach((h,i)=>{
+    const n=holeScore(h)
+    const jump=!n && card===round && !card.done
+    const open=expanded && i===cardIndex
     const b=button('holes','',()=>{
-      if(card===round && !round.done){
-        $('scorecard').close()
-        move(i)
-      }else{
-        cardIndex=i
-        renderCard()
-      }
+      if(jump){goToHole(i);return}
+      expanded=!open
+      cardIndex=i
+      selectedShot=null
+      renderCard()
+      const currentRow=$('holes').querySelectorAll('.scoreRow')[i]
+      currentRow.focus({preventScroll:true})
+      if(expanded)$('shots').scrollIntoView({block:'nearest'})
     })
-    const small=document.createElement('small')
-    small.textContent='T'+(i+1)
-    b.append(small,holeScore(h)||'–')
-    b.setAttribute('aria-current',String(i===cardIndex))
-    b.setAttribute('aria-label','Trou '+(i+1)+', '+strokes(holeScore(h)))
+    b.className='scoreRow'
+    cardLine(b,[i+1,h.par||'—',n||'—',holeResult(h.par,n),jump?'→':open?'−':'+'])
+    if(n && h.par)b.dataset.result=n<h.par?'under':n===h.par?'par':'over'
+    if(!jump)b.setAttribute('aria-expanded',String(open))
+    b.setAttribute('aria-label',jump?'Aller au trou '+(i+1):
+      'Trou '+(i+1)+', par '+h.par+', '+strokes(n)+', '+holeResult(h.par,n)+', détail des coups')
+    if(open)renderShots($('holes'),h,i)
   })
-  const h=card.holes[cardIndex]
-  $('shots').replaceChildren()
-  const title=document.createElement('b')
-  title.textContent='Trou '+(cardIndex+1)+(h.par?' · Par '+h.par:'')
-  $('shots').append(title)
-  h.shots.forEach((s,i)=>{
-    const line=document.createElement('div')
-    const m=measured(s,h.shots[i+1])
-    line.textContent=(i+1)+' · '+shotLabel(s)+(m==null?'':' · ≈ '+m+' m')+(s.distance==null?'':' · à '+s.distance+' m du green')
-    $('shots').append(line)
-  })
-  if(h.score>h.shots.length)$('shots').append(document.createElement('br'),strokes(h.score-h.shots.length)+' sans détail')
+  $('cardTotals').replaceChildren()
+  const par=card.holes.every(h=>h.par)?card.holes.reduce((n,h)=>n+h.par,0):'—'
+  cardLine($('cardTotals'),['Total',par,total(card)||'—',played.length===card.holes.length?'Complet':'Partiel'])
   $('edit').hidden=!card.done
-  $('finish').hidden=!!card.manual
-  $('finish').disabled=card===round && !card.done && !total(card)
-  $('finish').textContent=card===round && !card.done?'Terminer la partie':'Reprendre la partie'
+  $('backToGames').hidden=!card.done
+  $('finish').hidden=!!card.done || mapView
+  $('finish').disabled=!played.length
+  if(mapView)renderShotMap()
 }
-function openCard(r,i=r.index){
+function setCardView(map){
+  mapView=map
+  renderCard()
+  $('scorecard').scrollTop=0
+}
+$('showScores').onclick=()=>setCardView(false)
+$('showShotMap').onclick=()=>setCardView(true)
+$('shotHole').onchange=()=>{
+  cardIndex=Number($('shotHole').value)
+  expanded=false
+  selectedShot=null
+  renderShotMap()
+}
+function highlightShot(i){
+  selectedShot=i
+  for(const b of $('shotLegend').children)b.setAttribute('aria-pressed',String(Number(b.dataset.shot)===i))
+  shotPins?.eachLayer(layer=>{
+    if(layer.options.shotIndex==null)return
+    const active=layer.options.shotIndex===i
+    layer.getElement()?.classList.toggle('selected',active)
+    layer.setZIndexOffset(active?1000:0)
+    if(!active){
+      layer.unbindTooltip()
+      return
+    }
+    const label=document.createElement('b')
+    label.textContent=clubName(card.holes[cardIndex].shots[i].club)
+    layer.unbindTooltip().bindTooltip(label,{permanent:true,direction:'top',offset:[0,-14]})
+    shotMap.panInside(layer.getLatLng(),{padding:[60,60],animate:false})
+  })
+  rememberCourse()
+}
+async function renderShotMap(){
+  const h=card.holes[cardIndex]
+  $('shotHole').replaceChildren(...card.holes.map((hole,i)=>new Option('Trou '+(i+1)+(hole.par?' · Par '+hole.par:''),i)))
+  $('shotHole').value=cardIndex
+  $('shotResult').textContent=holeResult(h.par,holeScore(h))
+  $('shotLegend').replaceChildren()
+  const located=h.shots.filter(s=>s.point)
+  $('shotMap').hidden=!located.length
+  $('shotNotice').textContent=''
+  $('shotHint').textContent=located.length
+    ? 'Chaque numéro indique où le coup a été saisi. Touche un club pour retrouver sa position.'
+    : 'Aucune position GPS enregistrée sur ce trou.'
+  shotPins?.clearLayers()
+  h.shots.forEach((s,i)=>{
+    const entry=button('shotLegend','',()=>highlightShot(i))
+    entry.dataset.shot=i
+    entry.disabled=!s.point
+    const accuracy=s.accuracy!=null?'± '+Math.ceil(s.accuracy)+' m':'GPS'
+    cardLine(entry,[i+1,shotLabel(s),s.point?accuracy:'Sans GPS'])
+  })
+  if(h.score>h.shots.length)$('shotLegend').append(strokes(h.score-h.shots.length)+' sans détail')
+  if(!located.length || !await loadLeaflet('shotNotice'))return
+  if(!mapView || !$('scorecard').open || card.holes[cardIndex]!==h)return
+  if(!shotMap){
+    shotMap=photoMap('shotMap','shotNotice',{zoomSnap:0.1})
+    shotPins=L.layerGroup().addTo(shotMap)
+  }
+  shotMap.invalidateSize()
+  shotPins.clearLayers()
+  const bounds=L.latLngBounds(located.map(s=>s.point))
+  // Une simulation loin du parcours ne doit pas dézoomer jusqu'à couvrir toute la France.
+  if(h.green && located.some(s=>metresBetween(s.point,h.green)<1000)){
+    const outline=ploermel.find(g=>g.way===h.way)?.outline
+    const style={weight:2,color:'#cbff65',fillOpacity:.35,interactive:false}
+    const green=outline?L.polygon(outline,style):L.circle(h.green,{...style,radius:(h.diameter??4)/2})
+    green.addTo(shotPins)
+    bounds.extend(outline?green.getBounds():L.latLng(h.green).toBounds(h.diameter??4))
+  }
+  h.shots.forEach((s,i)=>{
+    if(!s.point)return
+    const icon=L.divIcon({className:'shotPin',html:String(i+1),iconSize:[28,28]})
+    L.marker(s.point,{icon,shotIndex:i,title:(i+1)+' · '+clubName(s.club)})
+      .on('click',()=>highlightShot(i)).addTo(shotPins)
+  })
+  shotMap.fitBounds(bounds,{paddingTopLeft:[55,60],paddingBottomRight:[55,30],maxZoom:21,animate:false})
+  highlightShot(h.shots[selectedShot]?.point?selectedShot:h.shots.findIndex(s=>s.point))
+}
+function openCard(r,i=r.index,view={}){
   card=r
   cardIndex=i
+  expanded=!!view.expanded
+  mapView=!!view.mapView
+  selectedShot=view.selectedShot??null
   $('library').close()
   renderCard()
   $('scorecard').showModal()
+  $('scorecard').scrollTop=0
 }
 $('cardButton').onclick=()=>openCard(round)
 $('finish').onclick=()=>{
+  if(card.done || !total(card))return
+  card.done=true
+  expanded=false
+  save(card)
+  $('scorecard').scrollTop=0
+}
+$('backToGames').onclick=()=>{
   $('scorecard').close()
-  const finish=card===round && !card.done
-  round=card
-  round.index=cardIndex
-  round.done=finish
-  save()
+  openLibrary()
 }
 $('edit').onclick=()=>{
   $('scorecard').close()
@@ -1313,7 +1440,7 @@ function courseView(){
     view.courseId=$('courseChoice').value
     if($('designer').open)Object.assign(view,{design:{...design,name:$('courseName').value},target,placing})
   }
-  else if($('scorecard').open)view.card={id:card.id,index:cardIndex}
+  else if($('scorecard').open)view.card={id:card.id,index:cardIndex,expanded,mapView,selectedShot}
   else if($('ending').open)view.ending=ending
   return view
 }
@@ -1329,7 +1456,7 @@ function restoreCourse(view){
     else if(view.design)editCourse(view.design,view)
   }else if(view.dialog==='scorecard' && view.card){
     const r=rounds.find(r=>r.id===view.card.id)||round
-    openCard(r,r.holes[view.card.index]?view.card.index:r.index)
+    openCard(r,r.holes[view.card.index]?view.card.index:r.index,view.card)
   }else if(view.dialog==='incidentDialog')openIncident()
   else if(view.dialog==='ending' && view.ending && !round.done)endHole(view.ending)
   else if(!view.id && !view.empty && !round.version)openLibrary(undefined,true)
