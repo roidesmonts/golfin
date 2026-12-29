@@ -178,7 +178,7 @@ a{color:inherit}
 #launch #create{margin:0 0 10px;gap:8px}
 #create .primary{padding:14px 10px}
 #launch button:not(.primary){color:var(--lime);padding:9px 0}
-#testInfo,#designer p,#fix{font-size:14px}
+#customInfo,#designer p,#fix{font-size:14px}
 #designer{padding:20px}
 #designer label{display:block;margin-top:12px}
 #targets .row{padding:10px 0;border-bottom:1px solid var(--line);gap:5px;font-size:14px}
@@ -200,8 +200,8 @@ a{color:inherit}
 .roundList article .row .deleteRound{margin-left:auto;background:none;padding:10px 0}
 #gardenMap{height:clamp(210px,35dvh,350px);border-radius:14px;isolation:isolate;margin:5px 0}
 #designer .row{margin-top:8px}
-#designer .gardenPin{border:2px solid white;border-radius:50%;background:#063f35;color:white;text-align:center;font:bold 14px/22px Arial;box-shadow:0 1px 5px #0009}
-#designer .gardenPin.selected,#targets [aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+:is(#designer,#customPlan) .gardenPin{border:2px solid white;border-radius:50%;background:#063f35;color:white;text-align:center;font:bold 14px/22px Arial;box-shadow:0 1px 5px #0009}
+:is(#designer,#customPlan) .gardenPin.selected,#targets [aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
 #address{min-width:0;margin:0}
 #designer{max-width:min(540px,96%)}
 #designer p{line-height:1.35}
@@ -219,9 +219,17 @@ a{color:inherit}
 #homeTee{font-size:16px;padding:9px}
 .courseItem button:last-child,#newCourse{background:var(--lime);font-weight:bold;border-color:transparent}
 #pinControls select{padding:10px 6px}
-#designer .gardenPin.start{border-radius:6px;background:#ffca66;color:var(--ink)}
-#designer .gardenPin.start.selected{border-color:var(--ink)}
+:is(#designer,#customPlan) .gardenPin.start{border-radius:6px;background:#ffca66;color:var(--ink)}
+:is(#designer,#customPlan) .gardenPin.start.selected{border-color:var(--ink)}
 #designer #sizeControl{display:flex;align-items:center;gap:8px;font-size:15px}
 #diameter{width:82px;margin:0;padding:9px}
 #clearStart{font-size:13px;color:#a6361e}
 @media(max-width:370px){.courseItem{padding:10px}#homeTee{font-size:14px}.courseItem .row{gap:4px}}
+#customMap{height:clamp(210px,calc(100dvh - 295px),540px);margin-top:10px;border-radius:14px;isolation:isolate;background:#47675d}
+#customPlan .mapKey span:first-child{--tee:#ffca66}
+#customPlan .mapKey span:last-child{--tee:var(--lime)}
+#customPlan #togglePins[aria-pressed=true]{color:white;background:var(--forest)}
+#customNotice{display:block;color:#a6361e}
+#planTitle{overflow-wrap:anywhere}
+#personalCourses .row{gap:4px;flex-wrap:wrap}
+#personalCourses button{padding-inline:12px}

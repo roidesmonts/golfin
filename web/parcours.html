@@ -27,14 +27,14 @@
 <div class="row"><label>Départ <select id="homeTee"></select></label><button id="playLac" class="pill">Jouer →</button></div>
 </article>
 <div id="personalCourses"></div>
-<p>Les parcours test sont enregistrés sur cet appareil et exclus des statistiques.</p>
+<p>Les tracés personnalisés sont conservés sur cet appareil. Les nouvelles parties sont synchronisées avec leur tracé et comptent dans les statistiques.</p>
 </section>
 <section id="games" hidden>
 <section id="ongoing"><h3>En cours</h3><div id="activeList" class="roundList"></div></section>
 <section id="launch">
 <h3>Nouvelle partie</h3>
 <select id="courseChoice" aria-label="Parcours"></select>
-<div id="testInfo" hidden><span id="testSummary"></span></div>
+<div id="customInfo" hidden><span id="customSummary"></span></div>
 <form id="create" class="row">
 <select id="template" aria-label="Format de la nouvelle partie"><option value="9">9 trous</option><option value="18">18 trous</option></select>
 <button class="primary">Démarrer →</button>
@@ -110,6 +110,12 @@
 </div>
 <div class="row planControls"><label for="tee">Départ</label><i id="teeDot"></i><select id="tee"></select><strong id="planTotal"></strong></div>
 <div class="row planSummary"><button id="planPrev" aria-label="Voir le trou précédent">‹</button><strong id="planHole"></strong><span id="planLength"></span><button id="planNext" aria-label="Voir le trou suivant">›</button></div>
+<section id="customPlan" hidden>
+<div id="customMap" aria-label="Vue aérienne du parcours"></div>
+<small id="customNotice" role="status"></small>
+<div class="mapKey"><span>Départ</span><span>Green</span></div>
+<div class="row"><small id="customSummaryMap"></small><button class="pill" id="togglePins" aria-pressed="true">Repères</button></div>
+</section>
 <section id="holeDetail" hidden>
 <div class="aerial">
 <canvas id="holePhoto" role="img" aria-label="Vue aérienne du trou, départ en bas et green en haut"></canvas>
@@ -145,7 +151,7 @@
 </dialog>
 <dialog id="designer" aria-labelledby="designerTitle">
 <button class="close" aria-label="Fermer">×</button>
-<h3 id="designerTitle">Parcours test</h3>
+<h3 id="designerTitle">Parcours personnalisé</h3>
 <form id="courseForm">
 <label>Nom du parcours<input id="courseName" required maxlength="32" pattern=".*\S.*"></label>
 <p>Choisis le départ ou le green, puis touche la photo pour le placer.</p>
@@ -155,7 +161,7 @@
 <button type="button" id="placeStart">Départ</button><button type="button" id="placeGreen">Green</button>
 </div>
 <div class="row"><strong id="placing" aria-live="polite"></strong><button type="button" id="locate">Ma position</button></div>
-<div id="gardenMap" aria-label="Photo aérienne du parcours test"></div>
+<div id="gardenMap" aria-label="Photo aérienne du parcours personnalisé"></div>
 <small id="mapNotice" role="status"></small>
 <div class="row"><small id="fix" role="status"></small><button type="button" id="clearStart">Retirer le départ</button></div>
 <label id="sizeControl">Diamètre du green <input id="diameter" type="number" inputmode="decimal" min="0.5" max="100" step="0.1" required> m</label>
@@ -164,7 +170,7 @@
 <div class="row"><button id="addTarget" type="button" class="pill">＋ Trou</button><button id="removeTarget" type="button">Retirer le dernier</button></div>
 <p id="designError" role="alert"></p>
 <button class="primary">Enregistrer le parcours</button>
-<p>« Ici » place le repère sélectionné à ta position GPS. Recherche et photos via l’IGN. Essais sur cet appareil uniquement, hors statistiques. Les modifications s’appliquent aux futures parties.</p>
+<p>« Ici » place le repère sélectionné à ta position GPS. Recherche et photos via l’IGN. Les modifications s’appliquent aux futures parties.</p>
 </form>
 </dialog>
 <dialog id="scorecard">

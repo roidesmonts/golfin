@@ -247,7 +247,7 @@ test('Partie, distance GPS et reprise après coupure', async () => {
   }finally{await browser.close()}
 })
 
-test('Jardin, reprise, correction et isolation des essais',async()=>{
+test('Jardin, reprise, correction et statistiques',async()=>{
   const browser=await chromium.launch()
   try{
     const p=await browser.newPage({viewport:{width:375,height:812},permissions:['geolocation'],
@@ -276,7 +276,21 @@ test('Jardin, reprise, correction et isolation des essais',async()=>{
     await p.click('#next')
     await p.context().setGeolocation({latitude:48.0001,longitude:-2,accuracy:3})
     await p.waitForSelector('#meters:text-is("11")')
-    assert.ok(!await p.isVisible('#planButton'))
+    await p.click('#planButton')
+    await p.waitForSelector('#customMap .gardenPin')
+    assert.equal(await p.textContent('#planTitle'),'Jardin')
+    assert.equal(await p.isVisible('#colors'),false)
+    assert.equal(await p.isVisible('#tee'),false)
+    assert.equal(await p.locator('#customMap .gardenPin').count(),2)
+    await p.click('#detail')
+    await p.reload()
+    await p.waitForSelector('#customMap .gardenPin')
+    assert.equal(await p.locator('#customMap .gardenPin').count(),1)
+    assert.equal(await p.textContent('#planHole'),'Trou 2 · Par 4')
+    await p.click('#planNext')
+    assert.equal(await p.textContent('#planHole'),'Trou 1 · Par 3')
+    await p.click('#plan .close')
+    assert.equal(await p.textContent('#hole'),'Trou 2')
     await p.click('#prev')
     await p.locator('#quickClubs button').first().click()
     await p.click('#next')
@@ -313,7 +327,7 @@ test('Jardin, reprise, correction et isolation des essais',async()=>{
     await p.reload()
     assert.equal(await p.locator('#activeList article').count(),1)
     await p.click('#statsTab')
-    await p.waitForSelector('#statsSummary:text("première saisie")')
+    await p.waitForSelector('#statsSummary:text("2 coups")')
     assert.deepEqual(writes,[])
   }finally{await browser.close()}
 })
@@ -347,6 +361,17 @@ test('Ancien jardin, départs, diamètre et distances du green',async()=>{
     assert.deepEqual(stored.holes.map(h=>h.green),holes.map(h=>h.green))
     assert.equal(stored.holes[1].diameter,4)
     await p.click('#coursesTab')
+    await p.click('.coursePlan')
+    await p.waitForSelector('#customMap .start')
+    assert.equal(await p.locator('#customMap .gardenPin').count(),4)
+    await p.click('#detail')
+    await p.reload()
+    await p.waitForSelector('#customMap .start')
+    assert.equal(await p.textContent('#planLength'),'11 m')
+    assert.equal(await p.locator('#customMap .gardenPin').count(),2)
+    await p.click('#togglePins')
+    await p.waitForSelector('#customMap .gardenPin',{state:'detached'})
+    await p.click('#plan .close')
     await p.click('#personalCourses button:text("Jouer")')
     await p.click('#create button')
     await p.reload()

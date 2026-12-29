@@ -36,6 +36,8 @@ class Hole(Model):
     par: int | None = Field(default=None, ge=3, le=6)
     way: int | None = None
     green: tuple[float, float] | None = None
+    start: tuple[float, float] | None = None
+    diameter: float | None = Field(default=None, ge=0.5, le=100)
     score: int | None = Field(default=None, ge=1, le=99)
     shots: list[Shot] = Field(max_length=99)
 
@@ -48,13 +50,16 @@ class Card(Model):
     index: int = Field(ge=0)
     done: bool = False
     manual: bool = False
-    holes: list[Hole] = Field(min_length=9, max_length=18)
+    courseId: str | None = Field(default=None, min_length=1, max_length=64)
+    holes: list[Hole] = Field(min_length=1, max_length=18)
 
     @model_validator(mode='after')
     def check_card(self):
-        if len(self.holes) not in (9, 18) or self.index >= len(self.holes):
+        if self.index >= len(self.holes) or (not self.courseId and len(self.holes) not in (9, 18)):
             raise ValueError('Nombre de trous incorrect')
         for h in self.holes:
+            if self.courseId and (not h.green or not h.par):
+                raise ValueError('Green et par obligatoires')
             if h.score is not None and (not self.manual or h.score < len(h.shots)):
                 raise ValueError('Score incompatible avec les coups saisis')
             first_putt = next((s for s in h.shots if s.club == 'Putter'), None)
@@ -66,7 +71,7 @@ class Card(Model):
                 if shot.incident and (shot.club != 'Pénalité' or not i or
                                       h.shots[i-1].club in ('Pénalité', 'Putter')):
                     raise ValueError('Incident sans coup associé')
-            for pos in [h.green, *(s.point for s in h.shots)]:
+            for pos in [h.green, h.start, *(s.point for s in h.shots)]:
                 if pos and (abs(pos[0]) > 90 or abs(pos[1]) > 180):
                     raise ValueError('Coordonnées invalides')
         return self
