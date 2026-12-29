@@ -186,8 +186,9 @@ const planPaths=[
 ]
 const tee=$('tee')
 for(const name of Object.keys(teeLengths))tee.add(new Option(name,name))
-tee.value=Object.hasOwn(teeLengths,previousView.tee)?previousView.tee:'Jaune'
-let previewHole=0, planMode='overview', focusMap='all', overlays=true
+// L’ancien champ tee mémorisait aussi le jaune automatique.
+tee.value=Object.hasOwn(teeLengths,previousView.preferredTee)?previousView.preferredTee:'Rouge'
+let previewHole=0, planMode='overview', overlays=true
 const teeColors={Blanc:'#fff',Jaune:'#ffda21',Bleu:'#2871d6',Rouge:'#d63c34',Violet:'#904fc3',Orange:'#ff8921'}
 for(const [name,color] of Object.entries(teeColors)){
   const b=button('teeChoices','',()=>{tee.value=name;render()})
@@ -196,7 +197,6 @@ for(const [name,color] of Object.entries(teeColors)){
   b.innerHTML='<span><i></i>'+name+'</span><span></span><span></span>'
 }
 for(const mode of ['overview','detail','colors'])$(mode).onclick=()=>{planMode=mode;renderPlan()}
-for(const b of $('focusMap').children)b.onclick=()=>{focusMap=b.dataset.focus;renderPlan()}
 $('overlays').onclick=()=>{overlays=!overlays;renderPlan()}
 $('planPrev').onclick=()=>{previewHole=(previewHole+8)%9;renderPlan()}
 $('planNext').onclick=()=>{previewHole=(previewHole+1)%9;renderPlan()}
@@ -227,9 +227,7 @@ async function showAerial(){
   const {line,tees}=aerialData.holes[previewHole+1]
   const [x,y]=line[0], [gx,gy]=line.at(-1)
   const dx=gx-x,dy=gy-y,len=Math.hypot(dx,dy)
-  const t={all:.5,start:.1,middle:.5,green:.94}[focusMap]
-  const height=focusMap==='all'?len+118:focusMap==='green'?145:focusMap==='start'?205:Math.min(300,len)
-  const scale=1100/height
+  const scale=1100/(len+118)
   canvas.width=760
   canvas.height=1100
   canvas.setAttribute('aria-label','Trou '+(previewHole+1)+' · vue aérienne orientée vers le green')
@@ -237,7 +235,7 @@ async function showAerial(){
   ctx.translate(380,550)
   ctx.scale(scale,scale)
   ctx.rotate(-Math.PI/2-Math.atan2(dy,dx))
-  ctx.translate(-x-dx*t,-y-dy*t)
+  ctx.translate(-(x+gx)/2,-(y+gy)/2)
   for(const [tx,ty,img] of aerialData.tiles)ctx.drawImage(img,tx,ty,128.15,128.15)
   if(!overlays)return
   function trace(points,color,width,fill){
@@ -284,7 +282,6 @@ function renderPlan(){
     })
   }
   if(planMode==='detail'){
-    for(const b of $('focusMap').children)b.setAttribute('aria-pressed',String(focusMap===b.dataset.focus))
     $('overlays').setAttribute('aria-pressed',String(overlays))
     showAerial()
   }
@@ -297,7 +294,6 @@ function renderPlan(){
 }
 function openPlan(i=round.index%9,view={}){
   planMode=view.planMode||'overview'
-  focusMap=view.focusMap||'all'
   overlays=view.overlays??true
   previewHole=i
   if(!$('planImage').hasAttribute('src'))$('planImage').src='/static/lac-au-duc.jpg'
@@ -779,8 +775,8 @@ window.addEventListener('pagehide',pauseGPS)
 window.addEventListener('pageshow',startGPS)
 
 function courseView(){
-  const view={id:round.id,index:round.index,empty:!round.version,tee:tee.value}
-  if($('plan').open)Object.assign(view,{previewHole,planMode,focusMap,overlays})
+  const view={id:round.id,index:round.index,empty:!round.version,preferredTee:tee.value}
+  if($('plan').open)Object.assign(view,{previewHole,planMode,overlays})
   if($('archive').open){
     view.editor={draft,selected,date:$('pastDate').value,size:$('pastSize').value,
       editing:$('pastSize').disabled,scores:Array.from($('pastScores').querySelectorAll('input'),el=>el.value)}

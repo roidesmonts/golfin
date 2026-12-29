@@ -157,7 +157,7 @@ a{color:inherit}
 #colorGuide,#holeDetail{margin:12px 0}
 #colorGuide a,#holeDetail a{color:var(--forest);font-size:13px}
 #holeDetail small{display:block;font-size:12px;margin:6px 0}
-.aerial{position:relative;max-width:min(100%,max(174px,calc((100dvh - 372px)*.69)));margin:auto}
+.aerial{position:relative;max-width:min(100%,max(174px,calc((100dvh - 325px)*.69)));margin:auto}
 #holePhoto{display:block;width:100%;aspect-ratio:760/1100;background:var(--forest);border-radius:14px}
 #overlays{position:absolute;top:7px;right:7px;background:#fff;color:var(--forest);padding:9px;border-radius:12px;font-size:12px}
 #overlays[aria-pressed=true]{background:var(--forest);color:white}

@@ -24,8 +24,17 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     await page.waitForURL('**/parcours')
     await page.waitForSelector('text=GPS ±')
     assert.equal(await text('meters'),'361')
-    assert.equal(await text('teeLength'),'Jaune · 354 m')
+    assert.equal(await text('teeLength'),'Rouge · 298 m')
     assert.equal(await page.getAttribute('#planImage','src'),null)
+    await page.evaluate(()=>localStorage.setItem('golfin.screen.course',JSON.stringify({tee:'Jaune'})))
+    await page.reload()
+    assert.equal(await text('teeLength'),'Rouge · 298 m')
+    await click('planButton')
+    await click('colors')
+    await page.locator('#teeChoices button').nth(1).click()
+    await page.reload()
+    assert.equal(await text('teeLength'),'Jaune · 354 m')
+    await page.click('#plan .close')
     await click('planButton')
     await page.waitForFunction(()=>document.querySelector('#planImage').naturalWidth===615)
     for(const [name,total] of Object.entries({Blanc:2921,Jaune:2826,Bleu:2443,Rouge:2374,Violet:2137,Orange:1317})){
@@ -45,13 +54,10 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     await click('detail')
     await page.waitForFunction(()=>document.querySelector('#mapLoading').hidden)
     for(let i=0;i<9;i++){
-      for(const focus of ['all','start','middle','green']){
-        await page.click('[data-focus='+focus+']')
-        assert.ok(await page.evaluate(()=>{
-          const c=document.querySelector('#holePhoto')
-          return c.getContext('2d').getImageData(380,550,1,1).data[3]===255
-        }))
-      }
+      assert.ok(await page.evaluate(()=>{
+        const c=document.querySelector('#holePhoto')
+        return c.getContext('2d').getImageData(380,550,1,1).data[3]===255
+      }))
       await click('planNext')
     }
     await click('overlays')
@@ -59,7 +65,7 @@ test('Partie, distance GPS et reprise après coupure', async () => {
     await page.waitForSelector('#holeDetail')
     assert.equal(await text('planHole'),'Trou 4 · Par 5')
     assert.equal(await page.getAttribute('#overlays','aria-pressed'),'false')
-    assert.equal(await page.getAttribute('[data-focus=green]','aria-pressed'),'true')
+    assert.equal(await page.locator('[data-focus]').count(),0)
     await page.click('#plan .close')
     assert.equal(await text('hole'),'Trou 1')
     assert.equal(await text('teeLength'),'Bleu · 305 m')
