@@ -55,7 +55,7 @@ function setupDriver(previous){
   const decimal=value=>value.toFixed(1).replace('.',',')
   function highlight(index){
     panel.dataset.selected=index
-    for(const row of panel.querySelectorAll('tbody tr')){
+    for(const row of panel.querySelectorAll('tr[data-band]')){
       const active=row.dataset.band===index
       row.classList.toggle('marked',active)
       row.querySelector('button').setAttribute('aria-pressed',String(active))
@@ -100,6 +100,24 @@ function setupDriver(previous){
     age.replaceChildren(...ages.map(a=>new Option(a+'–'+(a===15?19:a+9)+' ans',String(a))))
     age.value=ages.includes(Number(value))?value:'40'
     refresh()
+  }
+  // Lou Stagner nº 40, driver : index, distance moyenne et écart-type latéral en yards.
+  const dispersion=[
+    [0,262.7,21.9],[5,245.2,22.2],[10,228.7,22.7],[15,213.2,22.9]
+  ]
+  const body=$('driveDispersion').tBodies[0]
+  body.replaceChildren()
+  for(const [index,distance,deviation] of dispersion){
+    const row=body.insertRow()
+    const heading=document.createElement('th')
+    heading.scope='row'
+    heading.textContent=index
+    row.append(heading)
+    row.insertCell().textContent=decimal(distance*0.9144)+' m'
+    const spread=row.insertCell()
+    spread.textContent=decimal(deviation*0.9144)+' m'
+    // Demi-largeur du graphique : 25 mètres.
+    spread.style.setProperty('--spread',deviation*0.9144/25*100+'%')
   }
   $('driverMethod').href=pdf+5
   group.value=previous.group==='women'?'women':'men'

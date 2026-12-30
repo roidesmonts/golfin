@@ -1,10 +1,10 @@
 <div class="benchHead">
   <h2>Repères au driver</h2>
-  <p>Départs des par 4 et 5 · Arccos 2026</p>
+  <p>Départs des par 4 et 5 · Arccos</p>
 </div>
 <article class="card">
   <h3 id="distanceTitle">Distance et fairways touchés</h3>
-  <p>Distance moyenne, roulement compris, et part des drives qui terminent sur le fairway.</p>
+  <p>Arccos 2026 · Distance moyenne, roulement compris, et part des drives qui terminent sur le fairway.</p>
   <div class="driverFilters">
     <label>Groupe<select id="driverGroup"><option value="men">Hommes</option><option value="women">Femmes</option></select></label>
     <label>Âge<select id="driverAge"></select></label>
@@ -13,7 +13,7 @@
     <thead><tr><th scope="col">Index</th><th scope="col">Distance</th><th scope="col">Fairways</th></tr></thead>
     <tbody></tbody>
   </table>
-  <small>Touche une tranche d’index pour la suivre dans les deux tableaux.</small>
+  <small>Touche une tranche d’index pour la suivre dans les tableaux de distance et de drives en difficulté.</small>
   <footer>
     <a target="_blank" rel="noopener noreferrer" id="driverDistanceSource">Distances ↗</a>
     <a target="_blank" rel="noopener noreferrer" id="driverFairwaySource">Fairways ↗</a>
@@ -33,4 +33,19 @@
     <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/5cca91b9-0630-4ed3-8108-32e4df0acd02/image.png">Tableau original ↗</a>
   </footer>
 </article>
-<p class="benchNote">Près de 10 millions de départs au driver, en conditions réelles. Distances converties des yards en mètres. Les groupes d’âge publiés diffèrent selon l’effectif disponible. <a id="driverMethod" target="_blank" rel="noopener noreferrer">Méthode Arccos ↗</a></p>
+<p class="benchNote">Arccos 2026 · Près de 10 millions de départs au driver, en conditions réelles. Distances converties des yards en mètres. Les groupes d’âge publiés diffèrent selon l’effectif disponible. <a id="driverMethod" target="_blank" rel="noopener noreferrer">Méthode Arccos ↗</a></p>
+
+<article class="card">
+  <h3 id="dispersionTitle">Dispersion latérale</h3>
+  <strong class="scope">Lou Stagner · Arccos 2023 · Sans filtre d’âge ni de groupe</strong>
+  <p>Entre les index 0 et 15, la distance moyenne change de 45 m et l’écart-type latéral de moins d’un mètre.</p>
+  <table id="driveDispersion" aria-labelledby="dispersionTitle" aria-describedby="dispersionNote">
+    <thead><tr><th scope="col">Index</th><th scope="col">Distance<br>moyenne</th><th scope="col">Écart-type latéral</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <small id="dispersionNote">Le trait central marque la position latérale moyenne. La barre s’étend d’un écart-type de chaque côté, à la même échelle pour tous les index.</small>
+  <footer>
+    <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/driver-vs-3-wood">Lou Stagner · nº 40 ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/a3f130d4-c61d-4a15-8d08-101cefbeecd3/040_01.png">Tableau original ↗</a>
+  </footer>
+</article>

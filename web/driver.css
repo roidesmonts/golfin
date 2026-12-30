@@ -8,9 +8,14 @@
 #driver thead th{height:38px}
 #driver tbody th{padding:0}
 #driver tbody button{min-height:44px;width:100%;font-size:inherit}
-#driver tbody tr{cursor:pointer}
+#driver tr[data-band]{cursor:pointer}
 #driver #troubleRates td{background:rgba(239,139,49,calc(.04 + .45 * var(--intensity)))}
 #driver .marked th{background:var(--lime)}
 #driver .marked td{box-shadow:inset 0 0 0 2px var(--forest);font-weight:bold}
 #driver #troubleRates th:nth-child(3){width:28%}
 #driver #driveRates{font-size:clamp(13px,3.8vw,15px)}
+
+#driver #driveDispersion th:first-child{width:18%}
+#driver #driveDispersion th:nth-child(2){width:31%}
+#driveDispersion td{--intensity:.12}
+#driveDispersion td:last-child::after{content:'';display:block;margin:4px auto 0;width:var(--spread);height:14px;background:linear-gradient(var(--forest) 0 0) center/2px 100% no-repeat,linear-gradient(#41ad85 0 0) center/100% 6px no-repeat}
