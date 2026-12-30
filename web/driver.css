@@ -16,21 +16,14 @@
 #driver #driveRates{font-size:clamp(13px,3.8vw,15px)}
 
 #driver #driveDispersion th:first-child{width:18%}
-#driver #driveDispersion th:nth-child(2){width:31%}
-#driveDispersion td{--intensity:.12}
-#driveDispersion td:last-child::after{content:'';display:block;margin:4px auto 0;width:var(--spread);height:14px;background:linear-gradient(var(--forest) 0 0) center/2px 100% no-repeat,linear-gradient(#41ad85 0 0) center/100% 6px no-repeat}
-#dispersionCard h4{margin:18px 5px 0;font-size:16px}
-#dispersionCard aside,.driveOutcomes{padding:12px;border-radius:12px;background:var(--paper);font-size:14px;line-height:1.45}
-#dispersionCard aside{background:#e2f4eb;color:var(--forest)}
-#dispersionCard footer{display:grid;grid-template-columns:1fr 1fr;gap:12px 4px}
-.driveOutcomes>div{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
-.driveOutcomes .driveBar{border-radius:6px;overflow:hidden;gap:2px;margin-bottom:8px}
-.driveBar span{height:16px}
-.driveOutcomes i{width:10px;height:10px;border-radius:3px}
-.driveOutcomes b{margin-left:auto}
-.driveBar span:first-child,.driveOutcomes div:nth-child(2) i{background:var(--forest)}
-.driveBar span:nth-child(2),.driveOutcomes div:nth-child(3) i{background:#73b982}
-.driveBar span:last-child,.driveOutcomes div:nth-child(4) i{background:#e48a33}
-.driveBar span:first-child{flex:52.3}
-.driveBar span:nth-child(2){flex:34.4}
-.driveBar span:last-child{flex:13.3}
+#driver #driveDispersion td{padding:0;--intensity:.18}
+#driveDispersion button{border-radius:5px;color:var(--forest)}
+#driveDispersion button[aria-pressed=true]{background:var(--forest);color:white}
+#driveSight{margin:14px 0;padding:12px;border-radius:14px;background:#e2f4eb;color:var(--forest)}
+#driveSight h4{margin:0 0 10px;font-size:16px}
+.sightInputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sightInputs label{margin:0;font-size:clamp(11px,3vw,13px)}
+.sightInputs input{padding:8px 4px;text-align:center;min-width:0}
+#sightResult{display:block;font-weight:bold;margin-top:12px;font-size:16px}
+#driver #driveSight small{margin:6px 0 0;line-height:1.45;color:inherit}
+#dispersionCard summary{cursor:pointer;font-size:14px;font-weight:bold;padding:6px 4px}

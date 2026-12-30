@@ -101,24 +101,48 @@ function setupDriver(previous){
     age.value=ages.includes(Number(value))?value:'40'
     refresh()
   }
-  // Lou Stagner nº 40, driver : index, distance moyenne et écart-type latéral en yards.
-  const dispersion=[
-    [0,262.7,21.9],[5,245.2,22.2],[10,228.7,22.7],[15,213.2,22.9]
-  ]
-  const body=$('driveDispersion').tBodies[0]
+  // Lou Stagner nº 40 : index et écart-type latéral du driver en yards.
+  const dispersion=[[0,21.9],[5,22.2],[10,22.7],[15,22.9]]
+  // Quantiles normaux Φ⁻¹((1 + p) / 2) pour les intervalles centraux du tableau.
+  const quantiles=[0.674490,0.994458,1.281552,1.644854]
+  const table=$('driveDispersion'),body=table.tBodies[0]
+  const width=$('sightWidth'),range=$('sightRange'),arm=$('sightArm')
+  function updateSight(){
+    const valid=[width,range,arm].every(input=>input.validity.valid)
+    // Triangles semblables : largeur au niveau de la main, en cm.
+    const span=width.valueAsNumber*arm.valueAsNumber/range.valueAsNumber
+    $('sightResult').value=valid && Number.isFinite(span)
+      ? decimal(span)+' cm entre les doigts · '+decimal(span/2)+' cm de chaque côté'
+      : 'Indique trois mesures positives.'
+  }
+  function selectWidth(button){
+    for(const cell of body.querySelectorAll('button')){
+      cell.setAttribute('aria-pressed',String(cell===button))
+    }
+    updateSight()
+  }
   body.replaceChildren()
-  for(const [index,distance,deviation] of dispersion){
+  for(const [index,deviation] of dispersion){
     const row=body.insertRow()
     const heading=document.createElement('th')
     heading.scope='row'
     heading.textContent=index
     row.append(heading)
-    row.insertCell().textContent=decimal(distance*0.9144)+' m'
-    const spread=row.insertCell()
-    spread.textContent=decimal(deviation*0.9144)+' m'
-    // Demi-largeur du graphique : 25 mètres.
-    spread.style.setProperty('--spread',deviation*0.9144/25*100+'%')
+    quantiles.forEach((z,i)=>{
+      const metres=Math.round(2*z*deviation*0.9144)
+      const button=document.createElement('button')
+      button.textContent=metres+' m'
+      button.setAttribute('aria-label','Index '+index+', '+table.tHead.rows[0].cells[i+1].textContent+' des drives dans '+metres+' m')
+      button.onclick=()=>{
+        width.value=metres
+        selectWidth(button)
+      }
+      row.insertCell().append(button)
+    })
   }
+  width.oninput=()=>selectWidth(null)
+  range.oninput=arm.oninput=updateSight
+  selectWidth(null)
   $('driverMethod').href=pdf+5
   group.value=previous.group==='women'?'women':'men'
   group.onchange=()=>setAges(age.value)
