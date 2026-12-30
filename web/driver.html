@@ -38,28 +38,17 @@
 <article class="card" id="dispersionCard">
   <h3 id="dispersionTitle">Quelle largeur prévoir au driver ?</h3>
   <strong class="scope">Loi normale · Données de Lou Stagner</strong>
-  <p>À l’index 10, compte environ <strong>53 m pour 8 drives sur 10</strong> et <strong>68 m pour 9 sur 10</strong>. Entre les index 0 et 15, ces repères varient de seulement 3 m.</p>
+  <p>À l’index 0, les drives vont en moyenne <strong>45 m plus loin</strong> qu’à l’index 15. Le couloir estimé pour 8 drives sur 10 reste presque aussi large (51 m contre 54 m). Rapportée à la distance parcourue, la dispersion est donc plus faible à l’index 0.</p>
   <table id="driveDispersion" aria-labelledby="dispersionTitle" aria-describedby="dispersionNote">
-    <thead><tr><th scope="col">Index</th><th scope="col">50 %</th><th scope="col">68 %</th><th scope="col">80 %</th><th scope="col">90 %</th></tr></thead>
+    <thead><tr><th scope="col">Index</th><th scope="col">Distance<br>moyenne</th><th scope="col">50 %</th><th scope="col">68 %</th><th scope="col">80 %</th><th scope="col">90 %</th></tr></thead>
     <tbody></tbody>
   </table>
-  <small id="dispersionNote">Largeur totale centrée sur la position moyenne de tes balles, qui peut différer de ta cible. Touche une case pour visualiser cette largeur à bras tendu.</small>
+  <small id="dispersionNote">À l’index 10, on estime que 8 drives sur 10 finissent dans un couloir de 53 m de large, centré sur la position moyenne des balles. Ce centre peut différer de la cible visée.</small>
   <div id="driveSight">
-    <h4>À bras tendu</h4>
-    <div class="sightInputs">
-      <label>Largeur (m)<input id="sightWidth" type="number" inputmode="decimal" min="0.1" step="any" value="50" required></label>
-      <label>Distance (m)<input id="sightRange" type="number" inputmode="decimal" min="0.1" step="any" value="200" required></label>
-      <label>Œil–main (cm)<input id="sightArm" type="number" inputmode="decimal" min="0.1" step="any" value="60" required></label>
-    </div>
-    <output id="sightResult" for="sightWidth sightRange sightArm"></output>
-    <small>Bras tendu, mesure la distance entre ton œil et ta main. Utilise une règle pour mémoriser l’écart entre pouce et index. Sur le parcours, ferme un œil. Si la zone est trop large, mesure chaque moitié depuis le centre.</small>
+    <h4>Visualiser 50 m à 200 m</h4>
+    <small>Ferme un œil et tends le bras. Si ta main est à 60 cm de ton œil, <strong>15 cm entre le pouce et l’index</strong> couvrent 50 m à 200 m. Pour adapter ce repère, divise la distance entre ton œil et ta main par quatre.</small>
   </div>
-  <details>
-    <summary>Comment lire ces estimations ?</summary>
-    <p>Les colonnes indiquent la part des drives attendue dans chaque couloir si les écarts latéraux suivent une loi normale. À 68 %, on couvre environ un écart-type de chaque côté de la moyenne.</p>
-    <p>Lou Stagner publie des écarts-types de 20,0 à 20,9 m pour ces quatre index. Golfin en déduit les largeurs. Ta dispersion peut varier, surtout sur les gros ratés.</p>
-    <small>Les filtres d’âge et de groupe ne s’appliquent pas ici. La distance saisie change uniquement le repère visuel.</small>
-  </details>
+  <small>Distances moyennes publiées par Lou Stagner. Largeurs estimées à partir des écarts-types latéraux sous l’hypothèse d’une loi normale, sans filtre d’âge ni de groupe.</small>
   <footer>
     <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/driver-vs-3-wood">Stagner · Écart-type ↗</a>
     <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/a3f130d4-c61d-4a15-8d08-101cefbeecd3/040_01.png">Tableau original ↗</a>

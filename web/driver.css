@@ -15,15 +15,10 @@
 #driver #troubleRates th:nth-child(3){width:28%}
 #driver #driveRates{font-size:clamp(13px,3.8vw,15px)}
 
-#driver #driveDispersion th:first-child{width:18%}
-#driver #driveDispersion td{padding:0;--intensity:.18}
-#driveDispersion button{border-radius:5px;color:var(--forest)}
-#driveDispersion button[aria-pressed=true]{background:var(--forest);color:white}
+#driver #driveDispersion th:first-child{width:14%}
+#driver #driveDispersion th:nth-child(2){width:24%}
+#driver #driveDispersion td{--intensity:.18;padding:12px 0}
+#driver #driveDispersion td:first-of-type{--intensity:.54;font-weight:bold}
 #driveSight{margin:14px 0;padding:12px;border-radius:14px;background:#e2f4eb;color:var(--forest)}
 #driveSight h4{margin:0 0 10px;font-size:16px}
-.sightInputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.sightInputs label{margin:0;font-size:clamp(11px,3vw,13px)}
-.sightInputs input{padding:8px 4px;text-align:center;min-width:0}
-#sightResult{display:block;font-weight:bold;margin-top:12px;font-size:16px}
 #driver #driveSight small{margin:6px 0 0;line-height:1.45;color:inherit}
-#dispersionCard summary{cursor:pointer;font-size:14px;font-weight:bold;padding:6px 4px}
