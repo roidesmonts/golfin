@@ -35,21 +35,33 @@
 </article>
 <p class="benchNote">Arccos 2026 · Près de 10 millions de départs au driver, en conditions réelles. Distances converties des yards en mètres. Les groupes d’âge publiés diffèrent selon l’effectif disponible. <a id="driverMethod" target="_blank" rel="noopener noreferrer">Méthode Arccos ↗</a></p>
 
-<article class="card">
+<article class="card" id="dispersionCard">
   <h3 id="dispersionTitle">Dispersion latérale</h3>
   <strong class="scope">Lou Stagner · Arccos 2023 · Sans filtre d’âge ni de groupe</strong>
-  <p>L’écart-type mesure à quel point les balles s’éparpillent à gauche et à droite de leur position moyenne. Plus il est petit, plus les drives sont groupés.</p>
+  <p>Les joueurs d’index 0 frappent en moyenne 45 m plus loin que ceux d’index 15. Pourtant, leur écart-type latéral diffère de moins d’un mètre.</p>
   <table id="driveDispersion" aria-labelledby="dispersionTitle" aria-describedby="dispersionNote">
     <thead><tr><th scope="col">Index</th><th scope="col">Distance<br>moyenne</th><th scope="col">Écart-type latéral</th></tr></thead>
     <tbody></tbody>
   </table>
-  <div id="dispersionNote">
-    <p>Chaque moitié de la barre représente un écart-type. Pour l’index 0, on lit <strong>20 m à gauche et 20 m à droite</strong> du trait central, soit <strong>40 m au total</strong>.</p>
-    <small>Le trait central indique la position moyenne des balles, qui peut différer de la cible visée. Le tableau de Lou Stagner ne précise pas quelle proportion des drives tombe dans cette zone.</small>
+  <p id="dispersionNote">L’écart-type mesure à quel point les drives s’éparpillent autour de leur position moyenne, qui peut différer de la cible visée. À l’index 0, la barre couvre <strong>20 m de chaque côté</strong> de la moyenne. La part des drives dans ces <strong>40 m</strong> reste inconnue dans ce tableau.</p>
+
+  <h4>Où finissent les drives à l’index 10 ?</h4>
+  <p>Stagner a simulé un million de drives sur un par 4 bordé de deux zones hors limites.</p>
+  <div class="driveOutcomes">
+    <div aria-hidden="true" class="driveBar"><span></span><span></span><span></span></div>
+    <div><i></i>Sur le fairway <b>52,3 %</b></div>
+    <div><i></i>En jeu hors fairway <b>34,4 %</b></div>
+    <div><i></i>Hors limites <b>13,3 %</b></div>
   </div>
-  <small>Dans cette étude, les index 0 et 15 diffèrent de 45 m en distance moyenne et de moins de 1 m en écart-type latéral.</small>
+  <p>Le fairway mesure <strong>29,3 m</strong> de large. En comptant le rough, la largeur disponible passe à <strong>62,2 m</strong> et <strong>86,7 %</strong> des drives restent en jeu.</p>
+
+  <h4>Et les joueurs du Tour ?</h4>
+  <p>Au trou nº 3 d’Augusta, Scott Fawcett estime que les pros atteignent une zone de <strong>59,4 m</strong> de large dans <strong>95 %</strong> des cas au driver. Ce chiffre concerne ce trou et ces joueurs.</p>
+  <aside><strong>Au départ</strong> · À la distance où finit ton drive, regarde aussi la place de chaque côté du fairway. Si le rough est jouable à gauche et le hors-limites proche à droite, tu peux décaler ta cible vers la gauche.</aside>
   <footer>
-    <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/driver-vs-3-wood">Lou Stagner · nº 40 ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/driver-vs-3-wood">Stagner · Écart-type ↗</a>
     <a target="_blank" rel="noopener noreferrer" href="https://media.beehiiv.com/uploads/asset/file/a3f130d4-c61d-4a15-8d08-101cefbeecd3/040_01.png">Tableau original ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://newsletter.loustagnergolf.com/p/what-club-off-the-tee">Stagner · Simulation ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://www.golfdigest.com/story/masters-five-shots-players-should-never-hit-augusta-national-strategy-scott-fawcett">Fawcett · Augusta ↗</a>
   </footer>
 </article>
